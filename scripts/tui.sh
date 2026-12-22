@@ -76,13 +76,52 @@ show_config() {
     "$([ "$DO_WEB" = "1" ] && printf "${GREEN}ON${RESET}" || printf "${DIM}off${RESET}")" \
     "$([ "$DO_ENABLE_GOOGLE_AUTH" = "1" ] && printf "${GREEN}ON${RESET}" || printf "${DIM}off${RESET}")"
   printf "\n${DIM}Config file: %s${RESET}\n" "$CONFIG_FILE"
+  show_manual_hints_compact
+}
+
+show_manual_hints_compact() {
+  printf "\n${BOLD}Manual action needed before/during run${RESET}\n"
+  local need_login="yes"
+  if have firebase && firebase projects:list --non-interactive >/dev/null 2>&1; then need_login="no"; fi
+  if ! have firebase; then
+    printf "  ${YELLOW}●${RESET} Install Firebase CLI ${DIM}(menu can auto-install via npm/curl)${RESET}\n"
+  else
+    printf "  ${GREEN}●${RESET} Firebase CLI installed\n"
+  fi
+  if [ "$need_login" = "yes" ]; then
+    printf "  ${YELLOW}●${RESET} Firebase login ${DIM}(browser auth will be required)${RESET}\n"
+  else
+    printf "  ${GREEN}●${RESET} Firebase CLI authenticated\n"
+  fi
+  if [ -z "$PROJECT_ID" ]; then
+    printf "  ${YELLOW}●${RESET} Project ID ${DIM}(leave blank in config to auto-generate + create)${RESET}\n"
+  else
+    printf "  ${GREEN}●${RESET} Project ID set ${DIM}(will be created if it doesn't exist)${RESET}\n"
+  fi
+  if [ "$DO_ENABLE_GOOGLE_AUTH" = "1" ]; then
+    if [ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ] && [ -n "${GOOGLE_OAUTH_CLIENT_SECRET:-}" ]; then
+      printf "  ${GREEN}●${RESET} Google OAuth client credentials detected\n"
+    else
+      printf "  ${YELLOW}●${RESET} Google Sign-In enable needs Web OAuth client ID/secret ${DIM}(manual Console step; see 'Plan')${RESET}\n"
+    fi
+  fi
+  if [ "$DO_ANDROID" = "1" ] && [ -z "$ANDROID_SHA1" ]; then
+    printf "  ${YELLOW}●${RESET} Android SHA-1 not set ${DIM}(optional now; needed for Google Sign-In on Android)${RESET}\n"
+  fi
 }
 
 edit_config() {
   banner
   printf "${BOLD}Configure project${RESET}\n\n"
-  PROJECT_ID="$(prompt "Firebase project ID (unique, e.g. my-app-123)" "$PROJECT_ID")"
-  DISPLAY_NAME="$(prompt "Display name" "${DISPLAY_NAME:-$PROJECT_ID}")"
+  printf "${DIM}No Firebase project yet? Leave Project ID blank and I'll generate one.${RESET}\n\n"
+  DISPLAY_NAME="$(prompt "Display name" "${DISPLAY_NAME:-My App}")"
+  PROJECT_ID="$(prompt "Firebase project ID (globally unique; blank = auto-generate)" "$PROJECT_ID")"
+  if [ -z "$PROJECT_ID" ]; then
+    PROJECT_ID="$(suggest_project_id "$DISPLAY_NAME")"
+    printf "%s Suggested project ID: ${BOLD}%s${RESET}\n" "$INFO" "$PROJECT_ID" >&2
+    PROJECT_ID="$(prompt "Use this project ID (edit if you want)" "$PROJECT_ID")"
+  fi
+
   ANDROID_PACKAGE="$(prompt "Android package name (com.example.app, blank to skip)" "$ANDROID_PACKAGE")"
   if [ -n "$ANDROID_PACKAGE" ]; then
     ANDROID_SHA1="$(prompt "Android SHA-1 fingerprint (AA:BB:... optional)" "$ANDROID_SHA1")"
@@ -132,7 +171,7 @@ check_deps() {
   banner
   header "Dependency check"
   local ok_all=1
-  if have firebase; then ok "firebase CLI: $(firebase --version 2>/dev/null | head -n1)"; else err "firebase CLI: NOT FOUND (required)"; ok_all=0; fi
+  if have firebase; then ok "firebase CLI: $(firebase --version 2>/dev/null | head -n1)"; else err "firebase CLI: NOT FOUND (required; can be auto-installed during setup)"; ok_all=0; fi
   if have curl; then ok "curl: found"; else err "curl: NOT FOUND (required for enabling Google auth)"; ok_all=0; fi
   if have gcloud; then ok "gcloud: found (optional, helps auth)"; else warn "gcloud: not found (optional)"; fi
   if have node; then ok "node: found (optional, improves JSON parsing/token minting)"; else warn "node: not found (optional)"; fi
@@ -142,8 +181,68 @@ check_deps() {
   if [ "$ok_all" = "1" ]; then
     ok "Minimum dependencies look good."
   else
-    warn "Some required dependencies are missing."
+    warn "Some required dependencies are missing. Setup can attempt to install Firebase CLI."
   fi
+  pause
+}
+
+show_plan() {
+  banner
+  printf "${BOLD}Setup plan — what happens, and where manual work is needed${RESET}\n"
+  hr
+  printf "\n${BOLD}Legend:${RESET} ${GREEN}[AUTO]${RESET} automated   ${YELLOW}[MANUAL]${RESET} you must act   ${CYAN}[MAY NEED MANUAL]${RESET} depends\n"
+
+  printf "\n${BOLD}1) Install Firebase CLI${RESET} ${CYAN}[MAY NEED MANUAL]${RESET}\n"
+  printf "   - If missing, this tool can install via npm or curl (you'll be prompted).\n"
+  printf "   - Manual if: no npm/curl, or permissions require sudo/admin install.\n"
+  printf "   - Manual install: https://firebase.google.com/docs/cli\n"
+
+  printf "\n${BOLD}2) Authenticate Firebase CLI${RESET} ${YELLOW}[MANUAL]${RESET}\n"
+  printf "   - Runs 'firebase login' and opens a browser for Google sign-in.\n"
+  printf "   - You must complete the browser auth flow yourself.\n"
+  printf "   - CI alternative: use a service account (GOOGLE_APPLICATION_CREDENTIALS).\n"
+
+  printf "\n${BOLD}3) Select or create Firebase project${RESET} ${CYAN}[MAY NEED MANUAL]${RESET}\n"
+  printf "   - No project yet? Leave Project ID blank: the TUI suggests a unique ID.\n"
+  printf "   - ${GREEN}[AUTO]${RESET} Creates project via 'firebase projects:create' when possible.\n"
+  printf "   - Manual if: project ID is taken globally, org/billing restrictions apply,\n"
+  printf "     or you lack permission. Fix: pick a new ID, or create project in Console\n"
+  printf "     and run 'firebase projects:addfirebase <id>'.\n"
+
+  printf "\n${BOLD}4) Create/register apps (Android/iOS/Web)${RESET} ${GREEN}[AUTO]${RESET}\n"
+  printf "   - Creates missing apps for the package/bundle/name you provided.\n"
+  printf "   - Reuses existing apps if found (idempotent).\n"
+
+  printf "\n${BOLD}5) Add Android SHA-1 fingerprint${RESET} ${CYAN}[MAY NEED MANUAL]${RESET}\n"
+  printf "   - ${GREEN}[AUTO]${RESET} Adds SHA-1 to the Android app if you provide it.\n"
+  printf "   - ${YELLOW}[MANUAL]${RESET} You must obtain the SHA-1 yourself:\n"
+  printf "       ./gradlew signingReport   (Android project)\n"
+  printf "       keytool -list -v -keystore <keystore> -alias <alias>\n"
+  printf "   - You can skip now and add later (menu: 'Add Android SHA-1 only').\n"
+  printf "   - Remember to add release SHA-1/SHA-256 too for production sign-in.\n"
+
+  printf "\n${BOLD}6) Download config files${RESET} ${GREEN}[AUTO]${RESET}\n"
+  printf "   - Downloads google-services.json / GoogleService-Info.plist / web config.\n"
+  printf "   - ${YELLOW}[MANUAL]${RESET} Place files into your app:\n"
+  printf "       Android: android/app/google-services.json\n"
+  printf "       iOS:     add GoogleService-Info.plist to Xcode target\n"
+  printf "       Web:     use firebase-web-config.json in your Firebase init\n"
+
+  printf "\n${BOLD}7) Enable Google Sign-In provider${RESET} ${CYAN}[MAY NEED MANUAL]${RESET}\n"
+  printf "   - ${GREEN}[AUTO]${RESET} Attempts to enable via Identity Toolkit Admin API.\n"
+  printf "   - ${YELLOW}[MANUAL]${RESET} Often required: create/configure a Web OAuth client:\n"
+  printf "       1. Google Cloud Console > APIs & Services > OAuth consent screen (configure)\n"
+  printf "       2. Credentials > Create Credentials > OAuth client ID > Web application\n"
+  printf "       3. Re-run with GOOGLE_OAUTH_CLIENT_ID/SECRET (or menu option 5)\n"
+  printf "   - Manual if: consent screen not configured, API not enabled, or no permission.\n"
+
+  printf "\n${BOLD}8) App-side integration${RESET} ${YELLOW}[MANUAL]${RESET}\n"
+  printf "   - Add Firebase/Auth SDKs to your app, wire the Google Sign-In button/flow.\n"
+  printf "   - iOS: configure URL scheme (reversed client ID).\n"
+  printf "   - Android: ensure SHA-1/SHA-256 for debug+release are registered.\n"
+  printf "   - Web: add authorized domains in Firebase Auth settings if needed.\n"
+
+  printf "\n${DIM}Tip: run 'Check dependencies' first, then 'Configure', then 'Run full setup'.${RESET}\n"
   pause
 }
 
@@ -284,25 +383,27 @@ main_menu() {
     printf "  ${CYAN}1)${RESET} Configure / edit settings\n"
     printf "  ${CYAN}2)${RESET} Toggle targets (Android/iOS/Web/Auth)\n"
     printf "  ${CYAN}3)${RESET} Check dependencies\n"
-    printf "  ${CYAN}4)${RESET} ${BOLD}Run full setup${RESET} ${DIM}(create project/apps, add SHA, download configs, enable Google auth)${RESET}\n"
-    printf "  ${CYAN}5)${RESET} Enable Google Sign-In only\n"
-    printf "  ${CYAN}6)${RESET} Add Android SHA-1 only\n"
-    printf "  ${CYAN}7)${RESET} Download config files only\n"
-    printf "  ${CYAN}8)${RESET} Save config\n"
-    printf "  ${CYAN}9)${RESET} Exit\n"
-    printf "\n%s Choose an option ${DIM}[1-9]${RESET}: " "$ARROW" >&2
+    printf "  ${CYAN}4)${RESET} View setup plan ${DIM}(what's automatic vs manual)${RESET}\n"
+    printf "  ${CYAN}5)${RESET} ${BOLD}Run full setup${RESET} ${DIM}(create project/apps, add SHA, download configs, enable Google auth)${RESET}\n"
+    printf "  ${CYAN}6)${RESET} Enable Google Sign-In only\n"
+    printf "  ${CYAN}7)${RESET} Add Android SHA-1 only\n"
+    printf "  ${CYAN}8)${RESET} Download config files only\n"
+    printf "  ${CYAN}9)${RESET} Save config\n"
+    printf "  ${CYAN}0)${RESET} Exit\n"
+    printf "\n%s Choose an option ${DIM}[0-9]${RESET}: " "$ARROW" >&2
     local choice
     IFS= read -r choice || true
     case "$choice" in
       1) edit_config ;;
       2) toggle_targets ;;
       3) check_deps ;;
-      4) run_setup ;;
-      5) run_enable_auth_only ;;
-      6) run_add_sha_only ;;
-      7) run_download_only ;;
-      8) save_env_file "$CONFIG_FILE"; pause ;;
-      9) printf "\n${DIM}Bye.${RESET}\n"; exit 0 ;;
+      4) show_plan ;;
+      5) run_setup ;;
+      6) run_enable_auth_only ;;
+      7) run_add_sha_only ;;
+      8) run_download_only ;;
+      9) save_env_file "$CONFIG_FILE"; pause ;;
+      0) printf "\n${DIM}Bye.${RESET}\n"; exit 0 ;;
       *) warn "Invalid option: $choice"; sleep 1 ;;
     esac
   done

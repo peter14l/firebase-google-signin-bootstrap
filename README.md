@@ -35,10 +35,12 @@ It can:
 
 ## Prerequisites
 
-**Required**
-- [Firebase CLI](https://firebase.google.com/docs/cli) (`firebase`)
+**Required (or let the script install Firebase CLI)**
+- [Firebase CLI](https://firebase.google.com/docs/cli) (`firebase`) — the TUI/CLI can offer to install it (via `npm` or `curl https://firebase.tools | bash`) if missing
 - `bash` (macOS/Linux/WSL/Git Bash)
 - `curl` (for the Google-auth enable step)
+
+**No existing Firebase project? No problem.** You can leave the project ID blank in the TUI/CLI and it will suggest a globally-unique ID, then create the project for you (after `firebase login`).
 
 **Optional (recommended)**
 - `node` or `python3` (more reliable JSON parsing / service-account token minting)
@@ -63,9 +65,12 @@ Config is saved to `config/.env`.
 ## Quick start (CLI / non-interactive)
 
 ```bash
-# Login once (interactive) OR use a service account in CI (see below)
-firebase login
+# If you don't have Firebase CLI yet, the script can install it for you (interactive mode).
+# If you don't have a project yet, omit --project and it will suggest/create one.
+./scripts/setup.sh
 
+# Or fully specified:
+firebase login
 ./scripts/setup.sh \
   --project my-app-12345 \
   --name "My App" \
@@ -144,7 +149,8 @@ Configs are written to `output/` (or your chosen `--output-dir`):
 
 ## Troubleshooting
 
-- **`firebase projects:create` fails**: project ID may be taken, or your account lacks permission to create projects. Create the GCP project manually, then run `firebase projects:addfirebase <id>` and rerun this tool.
+- **`firebase projects:create` fails**: project ID may be taken globally, or your account lacks permission to create projects. Re-run and pick a different ID (the TUI/CLI suggests one). If you created the GCP project manually, run `firebase projects:addfirebase <id>` and rerun this tool.
+- **Firebase CLI not installed**: run `./bootstrap` or `./scripts/setup.sh` and accept the install prompt, or install manually via `npm install -g firebase-tools` / `curl -sL https://firebase.tools | bash`.
 - **SHA-1 format error**: use `AA:BB:CC:...:FF` (40 hex chars, colon-separated).
 - **Google provider enable fails with client/credential error**: supply `GOOGLE_OAUTH_CLIENT_ID/SECRET` from a Web OAuth client in the same project.
 - **PERMISSION_DENIED from Identity Toolkit API**: ensure the Identity Toolkit API is enabled and the caller has Auth admin rights.

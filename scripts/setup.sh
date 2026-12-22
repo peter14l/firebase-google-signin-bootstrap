@@ -75,13 +75,28 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-DISPLAY_NAME="${DISPLAY_NAME:-$PROJECT_ID}"
-
+# Friendly interactive fallback for first-time users (no project/CLI setup yet).
 if [ "$NONINTERACTIVE" != "1" ]; then
-  # Light interactive fallback for missing required fields
-  [ -n "$PROJECT_ID" ] || PROJECT_ID="$(prompt "Firebase project ID" "")"
-  [ -n "$DISPLAY_NAME" ] || DISPLAY_NAME="$(prompt "Display name" "$PROJECT_ID")"
+  if [ -z "$DISPLAY_NAME" ]; then
+    DISPLAY_NAME="$(prompt "Display name (e.g. My App)" "My App")"
+  fi
+  if [ -z "$PROJECT_ID" ]; then
+    printf "%s No project ID? I can generate one and create the Firebase project for you.
+" "$INFO" >&2
+    PROJECT_ID="$(suggest_project_id "$DISPLAY_NAME")"
+    PROJECT_ID="$(prompt "Firebase project ID (globally unique; edit or accept suggestion)" "$PROJECT_ID")"
+  fi
+  if [ -z "$ANDROID_PACKAGE" ] && [ -z "$IOS_BUNDLE_ID" ] && [ -z "$WEB_APP_NAME" ]; then
+    printf "%s Select at least one platform.
+" "$INFO" >&2
+    ANDROID_PACKAGE="$(prompt "Android package name (blank to skip)" "")"
+    IOS_BUNDLE_ID="$(prompt "iOS bundle ID (blank to skip)" "")"
+    WEB_APP_NAME="$(prompt "Web app name (blank to skip)" "$DISPLAY_NAME Web")"
+    if [ -z "$WEB_APP_NAME" ]; then WEB_APP_NAME=""; fi
+  fi
 fi
+
+DISPLAY_NAME="${DISPLAY_NAME:-$PROJECT_ID}"
 
 require_var "PROJECT_ID" "$PROJECT_ID"
 require_var "DISPLAY_NAME" "$DISPLAY_NAME"

@@ -10,7 +10,27 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FIREBASE_BIN="${FIREBASE_BIN:-firebase}"
 
 require_firebase() {
-  have "$FIREBASE_BIN" || die "Firebase CLI not found. Install: https://firebase.google.com/docs/cli"
+  if have "$FIREBASE_BIN"; then
+    return 0
+  fi
+  warn "Firebase CLI (firebase-tools) not found."
+  printf "%s
+" "Install options:" >&2
+  printf "  - npm install -g firebase-tools
+" >&2
+  printf "  - curl -sL https://firebase.tools | bash
+" >&2
+  printf "  - standalone binary: https://firebase.google.com/docs/cli#install_the_firebase_cli
+" >&2
+  if [ "${NONINTERACTIVE:-0}" != "1" ] && have npm && confirm "Install firebase-tools globally via npm now?" "y"; then
+    npm install -g firebase-tools || die "npm install failed. Install Firebase CLI manually and re-run."
+  elif [ "${NONINTERACTIVE:-0}" != "1" ] && have curl && confirm "Install Firebase CLI via curl (firebase.tools) now?" "n"; then
+    curl -sL https://firebase.tools | bash || die "Install failed. Install Firebase CLI manually and re-run."
+  else
+    die "Firebase CLI is required. Install it, then re-run."
+  fi
+  have "$FIREBASE_BIN" || die "Firebase CLI still not found after install attempt."
+  ok "Firebase CLI installed: $($FIREBASE_BIN --version 2>/dev/null | head -n1)"
 }
 
 firebase_logged_in() {
@@ -44,20 +64,40 @@ ensure_project() {
   header "Project"
   if "$FIREBASE_BIN" projects:list --non-interactive 2>/dev/null | awk '{print $2}' | grep -Fxq "$project_id"; then
     ok "Project exists: $project_id"
+    PROJECT_ID="$project_id"
     return 0
   fi
 
   log "Project '$project_id' not found in your account (or not accessible)."
-  if confirm "Create Firebase project '$project_id' now?" "y"; then
-    # firebase projects:create supports --display-name; --non-interactive for CI
+  if [ "${NONINTERACTIVE:-0}" = "1" ]; then
+    # In CI/non-interactive mode, attempt creation directly.
     if "$FIREBASE_BIN" projects:create "$project_id" --display-name "$display_name" --non-interactive; then
       ok "Created project: $project_id"
-    else
-      warn "Could not create project via Firebase CLI."
-      warn "If the GCP project exists but isn't Firebase-enabled, run:"
-      printf "  ${DIM}%s projects:addfirebase %s${RESET}\n" "$FIREBASE_BIN" "$project_id" >&2
-      die "Project creation/enablement failed"
+      PROJECT_ID="$project_id"
+      return 0
     fi
+    warn "If the GCP project exists but isn't Firebase-enabled, run:"
+    printf "  ${DIM}%s projects:addfirebase %s${RESET}\n" "$FIREBASE_BIN" "$project_id" >&2
+    die "Project creation/enablement failed for '$project_id'"
+  fi
+
+  if confirm "Create Firebase project '$project_id' now?" "y"; then
+    while true; do
+      if "$FIREBASE_BIN" projects:create "$project_id" --display-name "$display_name" --non-interactive; then
+        ok "Created project: $project_id"
+        PROJECT_ID="$project_id"
+        return 0
+      fi
+      warn "Could not create project '$project_id'."
+      warn "Common causes: project ID already taken globally, billing/org restrictions, or permissions."
+      printf "  ${DIM}If the GCP project exists but isn't Firebase-enabled, run: %s projects:addfirebase %s${RESET}\n" "$FIREBASE_BIN" "$project_id" >&2
+      if confirm "Try a different project ID?" "y"; then
+        project_id="$(prompt "New project ID" "$(suggest_project_id "$display_name")")"
+        require_var "PROJECT_ID" "$project_id"
+      else
+        die "Project creation/enablement failed"
+      fi
+    done
   else
     die "Project must exist before continuing."
   fi

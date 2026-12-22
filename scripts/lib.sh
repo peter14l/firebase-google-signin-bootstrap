@@ -159,7 +159,7 @@ EOF
 }
 
 # -------------------------
-# Validation
+# Validation / helpers
 # -------------------------
 require_var() {
   local name="$1"
@@ -176,4 +176,29 @@ is_sha1() {
 normalize_sha1() {
   # Uppercase and trim spaces
   printf "%s" "$1" | tr '[:lower:]' '[:upper:]' | sed 's/[[:space:]]//g'
+}
+
+slugify_project_id() {
+  # Lowercase, replace non-alnum with hyphens, collapse, trim, limit length.
+  local s="$1"
+  s="$(printf "%s" "$s" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/-\{2,\}/-/g; s/^-//; s/-$//')"
+  # Firebase project IDs: 6-30 chars, start with letter, end with letter/number.
+  s="$(printf "%s" "$s" | cut -c1-24)"
+  s="$(printf "%s" "$s" | sed 's/-$//')"
+  printf "%s" "$s"
+}
+
+suggest_project_id() {
+  local base="$1"
+  local slug suffix
+  slug="$(slugify_project_id "$base")"
+  if [ -z "$slug" ]; then slug="my-app"; fi
+  # ensure starts with letter
+  case "$slug" in
+    [a-z]*) ;;
+    *) slug="app-$slug" ;;
+  esac
+  suffix="$(date +%y%m%d)-$RANDOM"
+  suffix="$(printf "%s" "$suffix" | cut -c1-10)"
+  printf "%s-%s" "$slug" "$suffix" | cut -c1-30 | sed 's/-$//'
 }
