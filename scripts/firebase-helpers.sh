@@ -14,23 +14,108 @@ require_firebase() {
     return 0
   fi
   warn "Firebase CLI (firebase-tools) not found."
-  printf "%s
-" "Install options:" >&2
-  printf "  - npm install -g firebase-tools
-" >&2
-  printf "  - curl -sL https://firebase.tools | bash
-" >&2
-  printf "  - standalone binary: https://firebase.google.com/docs/cli#install_the_firebase_cli
-" >&2
-  if [ "${NONINTERACTIVE:-0}" != "1" ] && have npm && confirm "Install firebase-tools globally via npm now?" "y"; then
-    npm install -g firebase-tools || die "npm install failed. Install Firebase CLI manually and re-run."
-  elif [ "${NONINTERACTIVE:-0}" != "1" ] && have curl && confirm "Install Firebase CLI via curl (firebase.tools) now?" "n"; then
-    curl -sL https://firebase.tools | bash || die "Install failed. Install Firebase CLI manually and re-run."
-  else
-    die "Firebase CLI is required. Install it, then re-run."
+  printf "%s\n" "Install options:" >&2
+  printf "  - curl -sL https://firebase.tools | bash   (standalone, recommended)\n" >&2
+  printf "  - npm install -g --prefix ~/.local firebase-tools   (no sudo)\n" >&2
+  printf "  - npm install -g firebase-tools   (may need sudo)\n" >&2
+  printf "  - https://firebase.google.com/docs/cli\n" >&2
+
+  if [ "${NONINTERACTIVE:-0}" = "1" ]; then
+    die "Firebase CLI is required. Install it, then re-run (non-interactive mode cannot prompt)."
   fi
-  have "$FIREBASE_BIN" || die "Firebase CLI still not found after install attempt."
-  ok "Firebase CLI installed: $($FIREBASE_BIN --version 2>/dev/null | head -n1)"
+
+  while ! have "$FIREBASE_BIN"; do
+    printf "\n${BOLD}How would you like to install Firebase CLI?${RESET}\n" >&2
+    printf "  ${CYAN}1)${RESET} curl standalone installer ${DIM}(recommended)${RESET}\n" >&2
+    printf "  ${CYAN}2)${RESET} npm global to ~/.local ${DIM}(no sudo)${RESET}\n" >&2
+    printf "  ${CYAN}3)${RESET} npm global (system) ${DIM}(may need sudo)${RESET}\n" >&2
+    printf "  ${CYAN}4)${RESET} sudo npm global (system)\n" >&2
+    printf "  ${CYAN}5)${RESET} I installed it manually - retry detection\n" >&2
+    printf "  ${CYAN}6)${RESET} Cancel\n" >&2
+    printf "%s Choose ${DIM}[1-6]${RESET}: " "$ARROW" >&2
+    local choice
+    IFS= read -r choice || true
+    case "$choice" in
+      1)
+        if have curl; then
+          log "Running: curl -sL https://firebase.tools | bash"
+          if curl -sL https://firebase.tools | bash; then
+            hash -r 2>/dev/null || true
+          else
+            warn "curl installer failed."
+          fi
+        else
+          warn "curl not found."
+        fi
+        ;;
+      2)
+        if have npm; then
+          mkdir -p "$HOME/.local/bin"
+          log "Running: npm install -g --prefix \"$HOME/.local\" firebase-tools"
+          if npm install -g --prefix "$HOME/.local" firebase-tools; then
+            export PATH="$HOME/.local/bin:$PATH"
+            hash -r 2>/dev/null || true
+          else
+            warn "npm install failed."
+          fi
+        else
+          warn "npm not found."
+        fi
+        ;;
+      3)
+        if have npm; then
+          log "Running: npm install -g firebase-tools"
+          if npm install -g firebase-tools; then
+            hash -r 2>/dev/null || true
+          else
+            warn "npm install failed (likely permissions). Try option 2 or 4."
+          fi
+        else
+          warn "npm not found."
+        fi
+        ;;
+      4)
+        if have npm && have sudo; then
+          log "Running: sudo npm install -g firebase-tools"
+          if sudo npm install -g firebase-tools; then
+            hash -r 2>/dev/null || true
+          else
+            warn "sudo npm install failed."
+          fi
+        else
+          warn "npm or sudo not found."
+        fi
+        ;;
+      5)
+        hash -r 2>/dev/null || true
+        ;;
+      6)
+        die "Firebase CLI is required. Install it, then re-run."
+        ;;
+      *)
+        warn "Invalid choice."
+        ;;
+    esac
+
+    if have "$FIREBASE_BIN"; then
+      ok "Firebase CLI installed: $($FIREBASE_BIN --version 2>/dev/null | head -n1)"
+      return 0
+    fi
+
+    # Also check common user-local locations and adopt them for this session.
+    local cand
+    for cand in "$HOME/.local/bin/firebase" "$HOME/.npm-global/bin/firebase" "$HOME/bin/firebase" "/usr/local/bin/firebase"; do
+      if [ -x "$cand" ]; then
+        export PATH="$(dirname "$cand"):$PATH"
+        FIREBASE_BIN="$cand"
+        ok "Firebase CLI found at: $cand"
+        return 0
+      fi
+    done
+
+    warn "Firebase CLI still not detected. Choose another method or install manually."
+    printf "%s If you installed to a custom location, add it to PATH and choose option 5.\n" "$INFO" >&2
+  done
 }
 
 firebase_logged_in() {

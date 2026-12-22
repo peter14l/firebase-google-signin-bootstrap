@@ -150,7 +150,8 @@ Configs are written to `output/` (or your chosen `--output-dir`):
 ## Troubleshooting
 
 - **`firebase projects:create` fails**: project ID may be taken globally, or your account lacks permission to create projects. Re-run and pick a different ID (the TUI/CLI suggests one). If you created the GCP project manually, run `firebase projects:addfirebase <id>` and rerun this tool.
-- **Firebase CLI not installed**: run `./bootstrap` or `./scripts/setup.sh` and accept the install prompt, or install manually via `npm install -g firebase-tools` / `curl -sL https://firebase.tools | bash`.
+- **Firebase CLI not installed**: run `./bootstrap` or `./scripts/setup.sh` and choose an install method (standalone curl installer recommended).
+- **`npm EACCES` on global install**: don't use system-global npm without sudo. Choose the script's `npm --prefix ~/.local` option (no sudo), the curl standalone installer, or run `sudo npm install -g firebase-tools`.
 - **SHA-1 format error**: use `AA:BB:CC:...:FF` (40 hex chars, colon-separated).
 - **Google provider enable fails with client/credential error**: supply `GOOGLE_OAUTH_CLIENT_ID/SECRET` from a Web OAuth client in the same project.
 - **PERMISSION_DENIED from Identity Toolkit API**: ensure the Identity Toolkit API is enabled and the caller has Auth admin rights.
