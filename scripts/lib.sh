@@ -147,6 +147,8 @@ save_env_file() {
   mkdir -p "$(dirname "$file")"
   cat > "$file" <<EOF
 # Generated/updated by firebase-google-signin-bootstrap
+# PROJECT_MODE: "create" or "existing" (or leave empty to be asked)
+PROJECT_MODE="${PROJECT_MODE:-}"
 PROJECT_ID="${PROJECT_ID:-}"
 DISPLAY_NAME="${DISPLAY_NAME:-}"
 ANDROID_PACKAGE="${ANDROID_PACKAGE:-}"

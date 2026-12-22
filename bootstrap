@@ -1,5 +1,53 @@
 #!/usr/bin/env bash
 # Friendly entrypoint. Launches the TUI by default.
+# Can be symlinked to a keyword name (see scripts/install-command.sh).
+#
+# Usage:
+#   firebase-bootstrap            # TUI (default)
+#   firebase-bootstrap setup ...  # non-interactive/CLI mode (scripts/setup.sh)
+#   firebase-bootstrap --help     # TUI help (shows this)
+
 set -euo pipefail
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "$DIR/scripts/tui.sh" "$@"
+
+resolve_self_dir() {
+  local src="${BASH_SOURCE[0]}"
+  while [ -L "$src" ]; do
+    local dir
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [[ "$src" != /* ]] && src="$dir/$src"
+  done
+  cd -P "$(dirname "$src")" && pwd
+}
+
+DIR="$(resolve_self_dir)"
+# Allow override for advanced setups.
+ROOT="${FIREBASE_BOOTSTRAP_HOME:-$DIR}"
+export FIREBASE_BOOTSTRAP_HOME="$ROOT"
+
+case "${1:-}" in
+  setup)
+    shift
+    exec "$ROOT/scripts/setup.sh" "$@"
+    ;;
+  -h|--help)
+    cat <<USAGE
+Firebase Google Sign-In Bootstrap
+
+Usage:
+  $(basename "$0")                 Launch interactive TUI (default)
+  $(basename "$0") setup [options] Run CLI setup (see: $(basename "$0") setup --help)
+
+Install as a global keyword (so you can run from anywhere):
+  FIREBASE_BOOTSTRAP_CMD=fgs $ROOT/scripts/install-command.sh
+
+Environment:
+  FIREBASE_BOOTSTRAP_HOME   Override repo location (default: auto-detected)
+  FIREBASE_BOOTSTRAP_CMD   Keyword name used by install-command.sh
+USAGE
+    exit 0
+    ;;
+  *)
+    exec "$ROOT/scripts/tui.sh" "$@"
+    ;;
+esac

@@ -4,7 +4,17 @@
 
 set -o pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+resolve_script_dir() {
+  local src="${BASH_SOURCE[0]}"
+  while [ -L "$src" ]; do
+    local dir
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [[ "$src" != /* ]] && src="$dir/$src"
+  done
+  cd -P "$(dirname "$src")" && pwd
+}
+SCRIPT_DIR="$(resolve_script_dir)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=lib.sh
 . "$SCRIPT_DIR/lib.sh"
@@ -15,6 +25,7 @@ CONFIG_FILE="${CONFIG_FILE:-$ROOT_DIR/config/.env}"
 OUTPUT_DIR_DEFAULT="$ROOT_DIR/output"
 
 # State
+PROJECT_MODE="${PROJECT_MODE:-}"   # "create" | "existing" | "" (ask)
 PROJECT_ID="${PROJECT_ID:-}"
 DISPLAY_NAME="${DISPLAY_NAME:-}"
 ANDROID_PACKAGE="${ANDROID_PACKAGE:-}"
@@ -26,6 +37,7 @@ DO_ANDROID="1"
 DO_IOS="1"
 DO_WEB="1"
 DO_ENABLE_GOOGLE_AUTH="1"
+
 
 LAST_ANDROID_APP_ID=""
 LAST_IOS_APP_ID=""
@@ -62,6 +74,7 @@ status_line() {
 show_config() {
   banner
   printf "${BOLD}Current configuration${RESET}\n"
+  status_line "Project mode" "${PROJECT_MODE:-ask}"
   status_line "Project ID" "$PROJECT_ID"
   status_line "Display name" "$DISPLAY_NAME"
   status_line "Android package" "$ANDROID_PACKAGE"
@@ -94,9 +107,17 @@ show_manual_hints_compact() {
     printf "  ${GREEN}●${RESET} Firebase CLI authenticated\n"
   fi
   if [ -z "$PROJECT_ID" ]; then
-    printf "  ${YELLOW}●${RESET} Project ID ${DIM}(leave blank in config to auto-generate + create)${RESET}\n"
+    if [ "$PROJECT_MODE" = "existing" ]; then
+      printf "  ${YELLOW}●${RESET} Project ID ${DIM}(required - enter your existing Firebase project ID)${RESET}\n"
+    else
+      printf "  ${YELLOW}●${RESET} Project ID ${DIM}(leave blank in config to auto-generate + create)${RESET}\n"
+    fi
   else
-    printf "  ${GREEN}●${RESET} Project ID set ${DIM}(will be created if it doesn't exist)${RESET}\n"
+    if [ "$PROJECT_MODE" = "existing" ]; then
+      printf "  ${GREEN}●${RESET} Project ID set ${DIM}(will integrate existing project; must be accessible)${RESET}\n"
+    else
+      printf "  ${GREEN}●${RESET} Project ID set ${DIM}(will be created if it doesn't exist)${RESET}\n"
+    fi
   fi
   if [ "$DO_ENABLE_GOOGLE_AUTH" = "1" ]; then
     if [ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ] && [ -n "${GOOGLE_OAUTH_CLIENT_SECRET:-}" ]; then
@@ -113,13 +134,32 @@ show_manual_hints_compact() {
 edit_config() {
   banner
   printf "${BOLD}Configure project${RESET}\n\n"
-  printf "${DIM}No Firebase project yet? Leave Project ID blank and I'll generate one.${RESET}\n\n"
+  printf "${DIM}Choose whether to integrate an existing Firebase project or create a new one.${RESET}\n\n"
+
+  local mode_choice
+  mode_choice="$(choose_one "Project source" "Create a NEW Firebase project (I don't have a project ID yet)" "Use an EXISTING Firebase project (I already have a project ID)")" || true
+  case "$mode_choice" in
+    "Use an EXISTING"*) PROJECT_MODE="existing" ;;
+    *) PROJECT_MODE="create" ;;
+  esac
+
   DISPLAY_NAME="$(prompt "Display name" "${DISPLAY_NAME:-My App}")"
-  PROJECT_ID="$(prompt "Firebase project ID (globally unique; blank = auto-generate)" "$PROJECT_ID")"
-  if [ -z "$PROJECT_ID" ]; then
-    PROJECT_ID="$(suggest_project_id "$DISPLAY_NAME")"
-    printf "%s Suggested project ID: ${BOLD}%s${RESET}\n" "$INFO" "$PROJECT_ID" >&2
-    PROJECT_ID="$(prompt "Use this project ID (edit if you want)" "$PROJECT_ID")"
+
+  if [ "$PROJECT_MODE" = "existing" ]; then
+    printf "\n${DIM}Enter the existing Firebase project ID (Project settings > Project ID in Firebase Console).${RESET}\n" >&2
+    PROJECT_ID="$(prompt "Existing Firebase project ID" "$PROJECT_ID")"
+    while [ -z "$PROJECT_ID" ]; do
+      warn "Project ID is required when using an existing project."
+      PROJECT_ID="$(prompt "Existing Firebase project ID" "")"
+    done
+  else
+    printf "\n${DIM}No project ID? Leave blank and I'll generate one, then create it for you.${RESET}\n" >&2
+    PROJECT_ID="$(prompt "Firebase project ID (globally unique; blank = auto-generate)" "$PROJECT_ID")"
+    if [ -z "$PROJECT_ID" ]; then
+      PROJECT_ID="$(suggest_project_id "$DISPLAY_NAME")"
+      printf "%s Suggested project ID: ${BOLD}%s${RESET}\n" "$INFO" "$PROJECT_ID" >&2
+      PROJECT_ID="$(prompt "Use this project ID (edit if you want)" "$PROJECT_ID")"
+    fi
   fi
 
   ANDROID_PACKAGE="$(prompt "Android package name (com.example.app, blank to skip)" "$ANDROID_PACKAGE")"
@@ -202,8 +242,10 @@ show_plan() {
   printf "   - You must complete the browser auth flow yourself.\n"
   printf "   - CI alternative: use a service account (GOOGLE_APPLICATION_CREDENTIALS).\n"
 
-  printf "\n${BOLD}3) Select or create Firebase project${RESET} ${CYAN}[MAY NEED MANUAL]${RESET}\n"
-  printf "   - No project yet? Leave Project ID blank: the TUI suggests a unique ID.\n"
+  printf "\n${BOLD}3) Select existing project OR create a new one${RESET} ${CYAN}[MAY NEED MANUAL]${RESET}\n"
+  printf "   - You choose first: integrate an EXISTING Firebase project, or CREATE a new one.\n"
+  printf "   - Existing: enter the project ID (must be accessible to your logged-in account).\n"
+  printf "   - New: leave Project ID blank and the TUI suggests a unique ID.\n"
   printf "   - ${GREEN}[AUTO]${RESET} Creates project via 'firebase projects:create' when possible.\n"
   printf "   - Manual if: project ID is taken globally, org/billing restrictions apply,\n"
   printf "     or you lack permission. Fix: pick a new ID, or create project in Console\n"
@@ -252,14 +294,46 @@ ensure_ready() {
   if [ -z "$DISPLAY_NAME" ] && [ -z "$PROJECT_ID" ]; then
     DISPLAY_NAME="$(prompt "Display name (e.g. My App)" "My App")"
   fi
+
+  if [ -z "$PROJECT_MODE" ] && [ -z "$PROJECT_ID" ]; then
+    local mode_choice
+    mode_choice="$(choose_one "Do you want to use an existing Firebase project or create a new one?" \
+      "Create a NEW Firebase project (I don't have a project ID yet)" \
+      "Use an EXISTING Firebase project (I already have a project ID)")" || true
+    case "$mode_choice" in
+      "Use an EXISTING"*) PROJECT_MODE="existing" ;;
+      *) PROJECT_MODE="create" ;;
+    esac
+  fi
+
   if [ -z "$PROJECT_ID" ]; then
-    printf "%s No project ID set. I can generate one and create the Firebase project for you.\n" "$INFO" >&2
-    local suggested
-    suggested="$(suggest_project_id "${DISPLAY_NAME:-My App}")"
-    PROJECT_ID="$(prompt "Firebase project ID (globally unique; edit or accept)" "$suggested")"
+    if [ "$PROJECT_MODE" = "existing" ]; then
+      printf "%s Enter the existing Firebase project ID (Firebase Console > Project settings > Project ID).\n" "$INFO" >&2
+      PROJECT_ID="$(prompt "Existing Firebase project ID" "")"
+      while [ -z "$PROJECT_ID" ]; do
+        warn "Project ID is required when using an existing project."
+        PROJECT_ID="$(prompt "Existing Firebase project ID" "")"
+      done
+    else
+      printf "%s No project ID set. I can generate one and create the Firebase project for you.\n" "$INFO" >&2
+      local suggested
+      suggested="$(suggest_project_id "${DISPLAY_NAME:-My App}")"
+      PROJECT_ID="$(prompt "Firebase project ID (globally unique; edit or accept)" "$suggested")"
+    fi
     DISPLAY_NAME="${DISPLAY_NAME:-$PROJECT_ID}"
     save_env_file "$CONFIG_FILE"
   fi
+
+  # If project ID was pre-set but mode wasn't, default sensibly.
+  if [ -z "$PROJECT_MODE" ]; then
+    if confirm "Is '$PROJECT_ID' an existing Firebase project you want to integrate?" "n"; then
+      PROJECT_MODE="existing"
+    else
+      PROJECT_MODE="create"
+    fi
+    save_env_file "$CONFIG_FILE"
+  fi
+
   DISPLAY_NAME="${DISPLAY_NAME:-$PROJECT_ID}"
 
   # Make sure at least one platform is selected/configured.
@@ -293,7 +367,7 @@ run_setup() {
   hr
   ensure_firebase_login
   ensure_ready
-  ensure_project "$PROJECT_ID" "$DISPLAY_NAME"
+  ensure_project "$PROJECT_ID" "$DISPLAY_NAME" "$PROJECT_MODE"
   # ensure_project may update PROJECT_ID if user retried with a new ID
   save_env_file "$CONFIG_FILE"
 

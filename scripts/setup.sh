@@ -4,7 +4,17 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+resolve_script_dir() {
+  local src="${BASH_SOURCE[0]}"
+  while [ -L "$src" ]; do
+    local dir
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [[ "$src" != /* ]] && src="$dir/$src"
+  done
+  cd -P "$(dirname "$src")" && pwd
+}
+SCRIPT_DIR="$(resolve_script_dir)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=lib.sh
 . "$SCRIPT_DIR/lib.sh"
@@ -18,7 +28,7 @@ Usage: $(basename "$0") [options]
 One-command bootstrap for Firebase project + apps + Google Sign-In setup.
 
 Options:
-  --project ID              Firebase project ID (required)
+  --project ID              Firebase project ID (existing or new)
   --name NAME               Display name (default: project ID)
   --android-package NAME    Android package name (e.g. com.example.app)
   --android-sha1 SHA1       Android SHA-1 fingerprint (AA:BB:...:FF)
@@ -26,6 +36,8 @@ Options:
   --web-name NAME           Web app display name
   --output-dir DIR          Output dir for config files (default: ./output)
   --config FILE             Load/save env config file (default: ./config/.env)
+  --existing-project        Treat --project as an existing Firebase project to integrate
+  --new-project             Create the Firebase project if it doesn't exist (default when unknown)
   --enable-google-auth      Attempt to enable Google Sign-In provider (default)
   --skip-google-auth        Skip enabling Google Sign-In provider
   --non-interactive         Do not prompt; fail on missing required inputs
@@ -57,6 +69,8 @@ if [ -f "$CONFIG_FILE" ]; then
   load_env_file "$CONFIG_FILE"
 fi
 
+PROJECT_MODE="${PROJECT_MODE:-}"
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --project) PROJECT_ID="$2"; shift 2 ;;
@@ -69,6 +83,8 @@ while [ $# -gt 0 ]; do
     --config) CONFIG_FILE="$2"; load_env_file "$CONFIG_FILE"; shift 2 ;;
     --enable-google-auth) DO_ENABLE_GOOGLE_AUTH=1; shift ;;
     --skip-google-auth) DO_ENABLE_GOOGLE_AUTH=0; shift ;;
+    --existing-project) PROJECT_MODE="existing"; shift ;;
+    --new-project) PROJECT_MODE="create"; shift ;;
     --non-interactive) NONINTERACTIVE=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "Unknown argument: $1 (use --help)" ;;
@@ -80,15 +96,38 @@ if [ "$NONINTERACTIVE" != "1" ]; then
   if [ -z "$DISPLAY_NAME" ]; then
     DISPLAY_NAME="$(prompt "Display name (e.g. My App)" "My App")"
   fi
-  if [ -z "$PROJECT_ID" ]; then
-    printf "%s No project ID? I can generate one and create the Firebase project for you.
-" "$INFO" >&2
-    PROJECT_ID="$(suggest_project_id "$DISPLAY_NAME")"
-    PROJECT_ID="$(prompt "Firebase project ID (globally unique; edit or accept suggestion)" "$PROJECT_ID")"
+
+  if [ -z "$PROJECT_MODE" ] && [ -z "$PROJECT_ID" ]; then
+    mode_choice="$(choose_one "Do you want to use an existing Firebase project or create a new one?" \
+      "Create a NEW Firebase project (I don't have a project ID yet)" \
+      "Use an EXISTING Firebase project (I already have a project ID)")" || true
+    case "$mode_choice" in
+      "Use an EXISTING"*) PROJECT_MODE="existing" ;;
+      *) PROJECT_MODE="create" ;;
+    esac
   fi
+
+  if [ -z "$PROJECT_ID" ]; then
+    if [ "$PROJECT_MODE" = "existing" ]; then
+      printf "%s Enter the existing Firebase project ID (Firebase Console > Project settings > Project ID).\n" "$INFO" >&2
+      PROJECT_ID="$(prompt "Existing Firebase project ID" "")"
+    else
+      printf "%s No project ID? I can generate one and create the Firebase project for you.\n" "$INFO" >&2
+      PROJECT_ID="$(suggest_project_id "$DISPLAY_NAME")"
+      PROJECT_ID="$(prompt "Firebase project ID (globally unique; edit or accept suggestion)" "$PROJECT_ID")"
+    fi
+  fi
+
+  if [ -z "$PROJECT_MODE" ] && [ -n "$PROJECT_ID" ]; then
+    if confirm "Is '$PROJECT_ID' an existing Firebase project you want to integrate?" "n"; then
+      PROJECT_MODE="existing"
+    else
+      PROJECT_MODE="create"
+    fi
+  fi
+
   if [ -z "$ANDROID_PACKAGE" ] && [ -z "$IOS_BUNDLE_ID" ] && [ -z "$WEB_APP_NAME" ]; then
-    printf "%s Select at least one platform.
-" "$INFO" >&2
+    printf "%s Select at least one platform.\n" "$INFO" >&2
     ANDROID_PACKAGE="$(prompt "Android package name (blank to skip)" "")"
     IOS_BUNDLE_ID="$(prompt "iOS bundle ID (blank to skip)" "")"
     WEB_APP_NAME="$(prompt "Web app name (blank to skip)" "$DISPLAY_NAME Web")"
@@ -106,7 +145,7 @@ if [ -z "$ANDROID_PACKAGE" ] && [ -z "$IOS_BUNDLE_ID" ] && [ -z "$WEB_APP_NAME" 
 fi
 
 ensure_firebase_login
-ensure_project "$PROJECT_ID" "$DISPLAY_NAME"
+ensure_project "$PROJECT_ID" "$DISPLAY_NAME" "$PROJECT_MODE"
 mkdir -p "$OUTPUT_DIR"
 
 ANDROID_APP_ID=""

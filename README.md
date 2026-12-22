@@ -40,7 +40,7 @@ It can:
 - `bash` (macOS/Linux/WSL/Git Bash)
 - `curl` (for the Google-auth enable step)
 
-**No existing Firebase project? No problem.** You can leave the project ID blank in the TUI/CLI and it will suggest a globally-unique ID, then create the project for you (after `firebase login`).
+**Existing project or new project?** The TUI/CLI asks first. You can integrate an existing Firebase project (enter its project ID) or create a new one (leave ID blank and it will suggest a globally-unique ID, then create it after `firebase login`).
 
 **Optional (recommended)**
 - `node` or `python3` (more reliable JSON parsing / service-account token minting)
@@ -55,12 +55,45 @@ chmod +x ./bootstrap ./scripts/*.sh
 ```
 
 The TUI lets you:
+- choose **existing Firebase project** or **create a new one**
 - configure project/app identifiers
 - toggle Android/iOS/Web targets
 - run the full setup
 - run individual steps (enable Google auth only / add SHA-1 only / download configs only)
 
 Config is saved to `config/.env`.
+
+## Run from anywhere (global keyword)
+
+You can install a global command (keyword) that launches the TUI from any directory:
+
+```bash
+# Install default command name: firebase-bootstrap
+./scripts/install-command.sh
+
+# Or pick your own keyword (e.g. fgs)
+FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh
+# or: ./scripts/install-command.sh --name fgs
+```
+
+Then run:
+
+```bash
+fgs            # launches TUI
+fgs setup --help
+```
+
+The installer symlinks the command into `~/.local/bin` (or `$FIREBASE_BOOTSTRAP_BIN_DIR`). If that dir isn't in your `PATH`, add:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+To uninstall:
+
+```bash
+./scripts/install-command.sh --name fgs --uninstall
+```
 
 ## Quick start (CLI / non-interactive)
 
@@ -69,9 +102,16 @@ Config is saved to `config/.env`.
 # If you don't have a project yet, omit --project and it will suggest/create one.
 ./scripts/setup.sh
 
-# Or fully specified:
+# Create a new project
+./scripts/setup.sh --new-project --project my-app-12345 --name "My App" --android-package com.example.app
+
+# Or integrate an existing project
+./scripts/setup.sh --existing-project --project my-existing-project-id --android-package com.example.app
+
+# Fully specified:
 firebase login
 ./scripts/setup.sh \
+  --new-project \
   --project my-app-12345 \
   --name "My App" \
   --android-package com.example.app \

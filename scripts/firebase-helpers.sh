@@ -3,7 +3,17 @@
 
 set -o pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+resolve_script_dir() {
+  local src="${BASH_SOURCE[0]}"
+  while [ -L "$src" ]; do
+    local dir
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [[ "$src" != /* ]] && src="$dir/$src"
+  done
+  cd -P "$(dirname "$src")" && pwd
+}
+SCRIPT_DIR="$(resolve_script_dir)"
 # shellcheck source=lib.sh
 . "$SCRIPT_DIR/lib.sh"
 
@@ -140,17 +150,27 @@ ensure_firebase_login() {
 }
 
 # Create project (or confirm it exists). Uses Firebase CLI.
+# Args: project_id display_name [mode]
+# mode: "create" | "existing" | "" (auto/ask)
 ensure_project() {
   local project_id="$1"
   local display_name="$2"
+  local mode="${3:-${PROJECT_MODE:-}}"
   require_var "PROJECT_ID" "$project_id"
   require_var "DISPLAY_NAME" "$display_name"
 
   header "Project"
   if "$FIREBASE_BIN" projects:list --non-interactive 2>/dev/null | awk '{print $2}' | grep -Fxq "$project_id"; then
-    ok "Project exists: $project_id"
+    ok "Project exists and is accessible: $project_id"
     PROJECT_ID="$project_id"
     return 0
+  fi
+
+  if [ "$mode" = "existing" ]; then
+    err "Project '$project_id' was not found in your account / not accessible."
+    warn "If it exists under a different account, run: firebase login --reauth"
+    warn "If it's a GCP project not yet Firebase-enabled, run: firebase projects:addfirebase $project_id"
+    die "Existing project '$project_id' not accessible."
   fi
 
   log "Project '$project_id' not found in your account (or not accessible)."
@@ -166,7 +186,7 @@ ensure_project() {
     die "Project creation/enablement failed for '$project_id'"
   fi
 
-  if confirm "Create Firebase project '$project_id' now?" "y"; then
+  if [ "$mode" = "create" ] || confirm "Create Firebase project '$project_id' now?" "y"; then
     while true; do
       if "$FIREBASE_BIN" projects:create "$project_id" --display-name "$display_name" --non-interactive; then
         ok "Created project: $project_id"
