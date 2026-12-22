@@ -222,3 +222,23 @@ Configs are written to `output/` (or your chosen `--output-dir`):
 ## License
 
 Add a license of your choice before publishing (MIT is a common default).
+
+## Frequently asked questions
+
+### Does it create a Firebase project for me?
+Yes. Choose “create a new project” and leave the project ID blank — the TUI suggests a globally unique ID and creates the Firebase project after `firebase login`. You can also choose “existing project” and enter an existing Firebase project ID.
+
+### Do I need Firebase CLI installed first?
+No. If missing, the TUI/CLI offers install methods: standalone curl installer, `npm install -g --prefix ~/.local firebase-tools` (no sudo), system npm, or sudo npm. You still complete the browser login (or use a service account in CI).
+
+### Can it fully enable Google Sign-In automatically?
+It calls the Identity Toolkit Admin API to enable the Google provider. Google Sign-In often requires a Web OAuth client ID/secret; configuring the OAuth consent screen and client can involve manual Google Cloud Console steps. Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` when available.
+
+### Which platforms are supported?
+Android, iOS, and Web — any combination. The tool creates/reuses the matching Firebase apps and downloads `google-services.json`, `GoogleService-Info.plist`, and `firebase-web-config.json`.
+
+### Is it safe to run more than once?
+Yes. Projects, apps, and SHA-1 fingerprints are detected before creation/registration, making the flow idempotent.
+
+### Can I run it from anywhere?
+Yes. Run `FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh` to install a global `fgs` command in `~/.local/bin`, then run `fgs` from any directory.

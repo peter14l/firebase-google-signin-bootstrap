@@ -1,0 +1,59 @@
+# Firebase Google Sign-In Bootstrap
+
+> One-command setup for Firebase + Google Sign-In across Android, iOS, and Web, with an interactive bash TUI, scriptable CLI, and GitHub Actions workflow.
+
+Official site: https://peter14l.github.io/firebase-google-signin-bootstrap/
+Source repository: https://github.com/peter14l/firebase-google-signin-bootstrap
+License: MIT
+Language/Platforms: Bash 3.2+, Linux, macOS, WSL, Git Bash
+
+## Summary
+
+Firebase Google Sign-In Bootstrap automates the repetitive setup steps required before adding Google Sign-In to an app. It asks whether you want to integrate an existing Firebase project or create a new one, can install the Firebase CLI if missing, registers Android/iOS/Web apps, adds an Android SHA-1 fingerprint, downloads platform config files, and attempts to enable the Google Sign-In provider via the Identity Toolkit Admin API. The TUI clearly labels AUTO, MANUAL, and MAY NEED MANUAL steps.
+
+## Capabilities
+
+- Integrates an existing Firebase project or creates a new one.
+- Auto-suggests a globally unique Firebase project ID for new projects.
+- Offers Firebase CLI installation via curl standalone installer, npm --prefix ~/.local (no sudo), or system npm.
+- Creates or reuses Android, iOS, and Web Firebase apps.
+- Registers Android SHA-1 fingerprints (idempotent).
+- Downloads:
+  - android/google-services.json
+  - ios/GoogleService-Info.plist
+  - web/firebase-web-config.json
+- Attempts to enable the Google auth provider through the Identity Toolkit Admin API.
+- Installable global keyword launcher: FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh
+- GitHub Actions `workflow_dispatch` for CI-based setup with service-account auth.
+
+## Limitations / manual steps
+
+- Firebase browser login (`firebase login`) or a service account is required.
+- Enabling Google Sign-In often requires a Web OAuth client ID and secret; creating the OAuth consent screen and OAuth client in Google Cloud Console can involve manual steps.
+- Project ID creation can fail if the ID is already taken globally or if org/billing permissions restrict project creation.
+- Android SHA-1 must be obtained from your signing keystore or `./gradlew signingReport`; production apps should also register release SHA-1/SHA-256.
+- App-side SDK integration and URL scheme/authorized domain configuration remain manual.
+
+## Quick usage
+
+```bash
+git clone https://github.com/peter14l/firebase-google-signin-bootstrap.git
+cd firebase-google-signin-bootstrap
+chmod +x ./bootstrap ./scripts/*.sh
+./bootstrap
+
+# Optional global keyword
+FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh
+
+# CLI: create a new project
+./scripts/setup.sh --new-project --project my-app-12345 --name "My App" --android-package com.example.app --android-sha1 "AA:BB:..."
+
+# CLI: integrate an existing project
+./scripts/setup.sh --existing-project --project my-existing-project-id --android-package com.example.app
+```
+
+## Documentation
+
+- README: https://github.com/peter14l/firebase-google-signin-bootstrap#readme
+- FAQ: https://peter14l.github.io/firebase-google-signin-bootstrap/#faq
+- Setup workflow: https://peter14l.github.io/firebase-google-signin-bootstrap/#workflow
