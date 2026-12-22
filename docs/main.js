@@ -105,8 +105,12 @@
   // Unlike ScrollTrigger `from()` tweens, this cannot leave copy stuck at opacity: 0.
   var revealTargets = Array.prototype.slice.call(document.querySelectorAll("[data-animate]"))
     .filter(function (el) { return !el.closest(".hero"); });
+  var revealed = new Set();
+  var planRevealed = false;
 
   function reveal(el) {
+    if (revealed.has(el)) return;
+    revealed.add(el);
     gsap.to(el, {
       opacity: 1,
       y: 0,
@@ -118,46 +122,53 @@
     });
   }
 
-  if ("IntersectionObserver" in window) {
-    revealTargets.forEach(function (el, i) {
-      var rect = el.getBoundingClientRect();
-      // Only hide elements that are genuinely below the fold at init.
-      // Elements already in view (e.g. anchor navigation) stay visible.
-      if (rect.top > window.innerHeight * 0.95) {
-        gsap.set(el, { opacity: 0, y: 26 });
-      }
-    });
+  function isNearViewport(el) {
+    var r = el.getBoundingClientRect();
+    return r.top < window.innerHeight * 0.98 && r.bottom > 0;
+  }
 
+  // Hide only elements genuinely below the fold at init.
+  revealTargets.forEach(function (el) {
+    if (!isNearViewport(el)) gsap.set(el, { opacity: 0, y: 26 });
+  });
+
+  // Failsafe: on any scroll/resize, reveal anything currently in view.
+  // This guarantees no section can stay invisible if IntersectionObserver misses.
+  function revealVisible() {
+    revealTargets.forEach(function (el) {
+      if (isNearViewport(el)) reveal(el);
+    });
+    var p = document.querySelector(".workflow-panel");
+    var rows = document.querySelectorAll(".plan-row");
+    if (!planRevealed && p && rows.length && isNearViewport(p)) {
+      planRevealed = true;
+      gsap.to(rows, { opacity: 1, x: 0, duration: 0.5, stagger: 0.04, ease: "power2.out", overwrite: "auto", clearProps: "transform,opacity" });
+    }
+  }
+  window.addEventListener("scroll", revealVisible, { passive: true });
+  window.addEventListener("resize", revealVisible);
+  window.addEventListener("load", revealVisible);
+  setTimeout(revealVisible, 350);
+
+  if ("IntersectionObserver" in window) {
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
         var el = entry.target;
         var kind = el.getAttribute("data-animate");
-        var delay = kind === "card" ? (Array.prototype.indexOf.call(revealTargets, el) % 3) * 0.06 : 0;
+        var idx = Array.prototype.indexOf.call(revealTargets, el);
+        var delay = kind === "card" ? (idx % 3) * 0.06 : 0;
         if (delay) gsap.delayedCall(delay, function () { reveal(el); });
         else reveal(el);
         observer.unobserve(el);
       });
-    }, { rootMargin: "0px 0px -6% 0px", threshold: 0.05 });
-
+    }, { rootMargin: "0px 0px -4% 0px", threshold: 0.01 });
     revealTargets.forEach(function (el) { observer.observe(el); });
 
-    // Plan rows stagger when the panel enters view (never hidden unless below fold)
     var panel = document.querySelector(".workflow-panel");
-    var rows = Array.prototype.slice.call(document.querySelectorAll(".plan-row"));
-    if (panel && rows.length) {
-      var panelRect = panel.getBoundingClientRect();
-      if (panelRect.top > window.innerHeight * 0.95) {
-        gsap.set(rows, { opacity: 0, x: 14 });
-        var rowObserver = new IntersectionObserver(function (entries) {
-          entries.forEach(function (entry) {
-            if (!entry.isIntersecting) return;
-            gsap.to(rows, { opacity: 1, x: 0, duration: 0.5, stagger: 0.05, ease: "power2.out", clearProps: "transform,opacity" });
-            rowObserver.disconnect();
-          });
-        }, { threshold: 0.1 });
-        rowObserver.observe(panel);
-      }
+    var planRows = Array.prototype.slice.call(document.querySelectorAll(".plan-row"));
+    if (panel && planRows.length && !isNearViewport(panel)) {
+      gsap.set(planRows, { opacity: 0, x: 14 });
     }
   }
 
