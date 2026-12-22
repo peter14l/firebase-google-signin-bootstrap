@@ -43,7 +43,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=2">
 
   <!-- Structured data (SEO / GEO) -->
   <script type="application/ld+json">
@@ -58,7 +58,7 @@
         "codeRepository": "https://github.com/peter14l/firebase-google-signin-bootstrap",
         "url": "https://peter14l.github.io/firebase-google-signin-bootstrap/",
         "programmingLanguage": ["Bash", "Shell"],
-        "runtimePlatform": ["Linux", "macOS", "WSL", "Git Bash"],
+        "runtimePlatform": ["Linux", "macOS", "Windows (Git Bash / WSL)"],
         "operatingSystem": ["Linux", "macOS", "Windows"],
         "applicationCategory": "DeveloperApplication",
         "keywords": "Firebase, Google Sign-In, Firebase CLI, Android, iOS, Web, SHA-1, google-services.json, GoogleService-Info.plist, OAuth, automation, TUI",
@@ -105,7 +105,7 @@
             "name": "Can it fully enable Google Sign-In automatically?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "It automates the API call to enable the Google provider via the Identity Toolkit Admin API. However, Google Sign-In often requires a Web OAuth client ID and secret. Creating the OAuth consent screen and OAuth client may require manual steps in Google Cloud Console. The tool supports providing GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET when available."
+              "text": "With firebase-tools 15.6.0 or newer, it runs firebase deploy --only auth, which creates the OAuth brand and the auto-created Web OAuth client for you. It then registers redirect URIs (including a Supabase callback), re-downloads configs so oauth_client is populated, can enable the Google provider in Supabase via the Management API, and can store the Web client ID as a GitHub Actions secret. Older CLI versions fall back to the Identity Toolkit Admin API with GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET."
             }
           },
           {
@@ -237,7 +237,8 @@
                 <div><span class="term-ok">✔</span> Android app registered</div>
                 <div><span class="term-ok">✔</span> SHA-1 fingerprint added</div>
                 <div><span class="term-ok">✔</span> google-services.json downloaded</div>
-                <div><span class="term-warn">⚠</span> Manual: configure Web OAuth client</div>
+                <div><span class="term-ok">✔</span> Web OAuth client auto-created</div>
+                <div><span class="term-warn">⚠</span> Manual: Supabase PAT / gh auth</div>
               </div>
               <div class="term-progress" aria-hidden="true"><span></span></div>
               <div class="term-line term-footer">[AUTO] &nbsp; [MANUAL] &nbsp; [MAY NEED MANUAL]</div>
@@ -306,7 +307,7 @@
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 4v10l-7 4-7-4V7l7-4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 8v8M9 11l3-3 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </div>
             <h3>Honest about manual steps</h3>
-            <p>The setup plan labels every step AUTO, MANUAL, or MAY NEED MANUAL — so you’re never guessing why something paused.</p>
+            <p>The setup plan labels every step AUTO, MANUAL, or MAY NEED MANUAL — including auto-created OAuth clients, Supabase, and GitHub secrets — so you’re never guessing why something pauses.</p>
           </article>
 
           <article class="feature-card feature-card--wide" data-animate="card">
@@ -356,7 +357,7 @@
               <div class="step-no">04</div>
               <div>
                 <h3>Handle the human steps</h3>
-                <p>Complete browser login and, where required, create a Web OAuth client. The plan screen shows exactly where and why.</p>
+                <p>Complete browser login and, optionally, provide a Supabase personal access token or GitHub CLI auth. The plan screen shows exactly where and why.</p>
               </div>
             </article>
           </div>
@@ -373,7 +374,8 @@
               <div class="plan-row"><span class="plan-status plan-status--auto">AUTO</span><span>Register Android / iOS / Web apps</span></div>
               <div class="plan-row"><span class="plan-status plan-status--maybe">MAY NEED MANUAL</span><span>Obtain Android SHA-1</span></div>
               <div class="plan-row"><span class="plan-status plan-status--auto">AUTO</span><span>Download config files</span></div>
-              <div class="plan-row"><span class="plan-status plan-status--maybe">MAY NEED MANUAL</span><span>Enable Google provider / OAuth client</span></div>
+              <div class="plan-row"><span class="plan-status plan-status--auto">AUTO</span><span>Enable Google provider + auto-create Web OAuth client</span></div>
+              <div class="plan-row"><span class="plan-status plan-status--maybe">AUTO IF CONFIGURED</span><span>Supabase provider + GitHub secret</span></div>
               <div class="plan-row"><span class="plan-status plan-status--manual">MANUAL</span><span>App-side SDK integration</span></div>
             </div>
             <div class="panel-footer">No silent failures. No mystery pauses.</div>
@@ -391,44 +393,49 @@
           <p class="section-lede">Use it as a local TUI, a scripted CLI, or a GitHub Action. Pick whichever fits your day.</p>
 
           <div class="install-notes">
-            <div class="note"><span class="note-icon">↳</span><p>Works on Linux, macOS, WSL, and Git Bash.</p></div>
+            <div class="note"><span class="note-icon">↳</span><p>Works on Linux, macOS, WSL, and Git Bash on Windows.</p></div>
             <div class="note"><span class="note-icon">↳</span><p>Firebase CLI install is offered automatically if missing.</p></div>
-            <div class="note"><span class="note-icon">↳</span><p>Global keyword launcher installs to <code>~/.local/bin</code>.</p></div>
+            <div class="note"><span class="note-icon">↳</span><p>Global keyword installs to <code>~/.local/bin</code> inside Bash. On Windows, add that folder to your Windows PATH manually; native PowerShell/CMD are not supported.</p></div>
           </div>
         </div>
 
         <div class="code-stack" data-animate="visual-in">
-          <div class="code-card code-card--active" data-tab-panel="terminal">
+          <div class="code-card">
             <div class="code-head">
               <div class="code-tabs" role="tablist" aria-label="Install methods">
-                <button class="code-tab is-active" data-tab="terminal" role="tab" aria-selected="true">Terminal</button>
-                <button class="code-tab" data-tab="cli" role="tab" aria-selected="false">CLI</button>
-                <button class="code-tab" data-tab="actions" role="tab" aria-selected="false">Actions</button>
+                <button class="code-tab is-active" id="tab-terminal" data-tab="terminal" role="tab" aria-selected="true" aria-controls="code-panel-terminal">Terminal</button>
+                <button class="code-tab" id="tab-cli" data-tab="cli" role="tab" aria-selected="false" aria-controls="code-panel-cli">CLI</button>
+                <button class="code-tab" id="tab-actions" data-tab="actions" role="tab" aria-selected="false" aria-controls="code-panel-actions">Actions</button>
               </div>
               <button class="copy-btn" data-copy aria-label="Copy code">Copy</button>
             </div>
-            <pre><code data-code># 1. Clone
+
+            <div class="code-body">
+              <div id="code-panel-terminal" data-tab-panel="terminal" role="tabpanel" aria-labelledby="tab-terminal">
+<pre><code data-code># 1. Clone
 git clone https://github.com/peter14l/firebase-google-signin-bootstrap.git
 cd firebase-google-signin-bootstrap
 chmod +x ./bootstrap ./scripts/*.sh
 
 # 2. Optional: install a global keyword
+#    Linux / macOS / WSL / Git Bash:
 FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh
+#    Windows: add ~/.local/bin (inside Git Bash) to Windows PATH manually
 
 # 3. Launch the TUI
 ./bootstrap   # or: fgs</code></pre>
-          </div>
-          <div class="code-card" data-tab-panel="cli" hidden>
-            <div class="code-head">
-              <div class="code-tabs" aria-hidden="true"><span class="code-tab-static">CLI</span></div>
-              <button class="copy-btn" data-copy aria-label="Copy code">Copy</button>
-            </div>
-            <pre><code data-code># Create a new project
+              </div>
+
+              <div id="code-panel-cli" data-tab-panel="cli" role="tabpanel" aria-labelledby="tab-cli" hidden>
+<pre><code data-code># Create a new project (Google provider + OAuth client are automatic)
 ./scripts/setup.sh --new-project \
   --project my-app-12345 \
   --name "My App" \
+  --support-email dev@myapp.com \
   --android-package com.example.app \
-  --android-sha1 "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD"
+  --android-sha1 "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD" \
+  --supabase-ref my-supabase-ref \
+  --github-repo owner/repo
 
 # Or integrate an existing project
 ./scripts/setup.sh --existing-project \
@@ -436,22 +443,22 @@ FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh
   --android-package com.example.app \
   --ios-bundle-id com.example.app \
   --web-name "My App Web"</code></pre>
-          </div>
-          <div class="code-card" data-tab-panel="actions" hidden>
-            <div class="code-head">
-              <div class="code-tabs" aria-hidden="true"><span class="code-tab-static">GitHub Actions</span></div>
-              <button class="copy-btn" data-copy aria-label="Copy code">Copy</button>
-            </div>
-            <pre><code data-code># Add repo secrets:
+              </div>
+
+              <div id="code-panel-actions" data-tab-panel="actions" role="tabpanel" aria-labelledby="tab-actions" hidden>
+<pre><code data-code># Add repo secrets:
 GOOGLE_APPLICATION_CREDENTIALS_JSON
-GOOGLE_OAUTH_CLIENT_ID        # optional
-GOOGLE_OAUTH_CLIENT_SECRET    # optional
+GOOGLE_OAUTH_CLIENT_ID        # optional override
+GOOGLE_OAUTH_CLIENT_SECRET    # optional override
 
 # Then run:
 Actions → Firebase Google Sign-In Bootstrap → Run workflow
 
-# Generated configs are uploaded as an artifact.</code></pre>
+# Generated configs + google-auth.json are uploaded as an artifact.</code></pre>
+              </div>
+            </div>
           </div>
+        </div>
         </div>
       </div>
     </section>
@@ -475,7 +482,7 @@ Actions → Firebase Google Sign-In Bootstrap → Run workflow
           </details>
           <details class="faq-item">
             <summary>Can it fully enable Google Sign-In automatically?<span aria-hidden="true"></span></summary>
-            <p>It enables the provider via the Identity Toolkit Admin API. Google Sign-In often needs a Web OAuth client ID/secret; creating the consent screen and client can involve manual Console steps. The tool supports those credentials when available.</p>
+            <p>With firebase-tools 15.6.0+, <code>firebase deploy --only auth</code> creates the OAuth brand and Web client automatically. The tool also registers redirect URIs, re-downloads configs with OAuth clients, can configure Supabase via the Management API, and can set the GitHub secret. You still need a browser Firebase login, a Supabase token for that step, and <code>gh auth login</code> for GitHub.</p>
           </details>
           <details class="faq-item">
             <summary>Which platforms are supported?<span aria-hidden="true"></span></summary>
@@ -527,6 +534,6 @@ Actions → Firebase Google Sign-In Bootstrap → Run workflow
   <!-- GSAP + ScrollTrigger -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" integrity="sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
-  <script src="./main.js?v=3" defer></script>
+  <script src="./main.js?v=4" defer></script>
 </body>
 </html>

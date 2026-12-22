@@ -50,14 +50,21 @@
     });
     panels.forEach(function (p) { p.hidden = p.getAttribute("data-tab-panel") !== name; });
   }
-  tabs.forEach(function (tab) {
+  tabs.forEach(function (tab, i) {
     tab.addEventListener("click", function () { activateTab(tab.getAttribute("data-tab")); });
+    tab.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      var next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+      activateTab(next.getAttribute("data-tab"));
+      next.focus();
+    });
   });
   document.querySelectorAll("[data-copy]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var card = btn.closest(".code-card");
       if (!card) return;
-      var code = card.querySelector("[data-code]");
+      var code = card.querySelector("[data-tab-panel]:not([hidden]) [data-code]") || card.querySelector("[data-code]");
       if (!code) return;
       var text = code.textContent;
       var old = btn.textContent;

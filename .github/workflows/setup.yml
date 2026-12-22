@@ -27,8 +27,12 @@ on:
         description: "Web app name. Leave empty to skip."
         required: false
         type: string
+      support_email:
+        description: "Support email for the OAuth consent screen (recommended when enabling Google)"
+        required: false
+        type: string
       enable_google_auth:
-        description: "Attempt to enable Google Sign-In provider (needs OAuth client secrets)"
+        description: "Enable Google Sign-In provider (auto-creates OAuth client on firebase-tools >= 15.6.0)"
         required: false
         default: false
         type: boolean
@@ -88,6 +92,9 @@ jobs:
           fi
           if [ -n "${{ inputs.web_app_name }}" ]; then
             args+=(--web-name "${{ inputs.web_app_name }}")
+          fi
+          if [ -n "${{ inputs.support_email }}" ]; then
+            args+=(--support-email "${{ inputs.support_email }}")
           fi
           if [ "${{ inputs.enable_google_auth }}" != "true" ]; then
             args+=(--skip-google-auth)

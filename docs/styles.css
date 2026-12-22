@@ -300,6 +300,8 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 .code-tab.is-active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--green-bright); }
 .copy-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #b8cbc0; border-radius: 6px; padding: 5px 11px; font-family: var(--font-mono); font-size: 11px; cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease; }
 .copy-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+.code-body { min-height: 430px; }
+.code-body > [data-tab-panel][hidden] { display: none; }
 .code-card pre { margin: 0; padding: 26px; overflow-x: auto; }
 .code-card code { color: #cfe0d5; font-size: 13px; line-height: 1.85; white-space: pre; }
 
@@ -382,6 +384,8 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   .feature-card--wide { grid-column: span 1; }
   .plan-row { grid-template-columns: 1fr; gap: 4px; }
   .plan-status { justify-self: start; }
+  .code-body { min-height: 480px; }
+  .code-card pre { padding: 20px; font-size: 12px; }
   .cta-inner { padding: 58px 24px; border-radius: 20px; }
   .footer-inner { grid-template-columns: 1fr; }
   .footer-links { flex-wrap: wrap; }

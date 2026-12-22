@@ -9,7 +9,7 @@ A one-command, **cross-platform bash toolkit** for bootstrapping **Firebase + Go
 
 **[Visit the website →](https://peter14l.github.io/firebase-google-signin-bootstrap/)**
 
-No Firebase project yet? No Firebase CLI yet? The tool handles both: it can install the CLI, ask whether to integrate an existing project or create a new one, generate a globally unique project ID, create the Firebase project, register apps, add Android SHA-1 fingerprints, download config files, and attempt to enable the Google Sign-In provider.
+No Firebase project yet? No Firebase CLI yet? The tool handles both: it can install the CLI, ask whether to integrate an existing project or create a new one, generate a globally unique project ID, create the Firebase project, register apps, add Android SHA-1 fingerprints, enable the Google Sign-In provider **with an auto-created Web OAuth client**, re-download configs with OAuth clients, and optionally configure Supabase and a GitHub Actions secret.
 
 ## What it does
 
@@ -20,10 +20,12 @@ No Firebase project yet? No Firebase CLI yet? The tool handles both: it can inst
   - `android/google-services.json`
   - `ios/GoogleService-Info.plist`
   - `web/firebase-web-config.json`
-- Attempts to **enable the Google Sign-In provider** via the Identity Toolkit Admin API
+- Enables the **Google Sign-In provider** via `firebase deploy --only auth` (firebase-tools >= 15.6.0), which creates the OAuth brand and Web client automatically
+- Re-downloads configs **after** enabling so `oauth_client` / `default_web_client_id` are populated
+- Optionally enables Google in **Supabase** via the Management API and sets `GOOGLE_WEB_CLIENT_ID` as a **GitHub Actions secret**
 - Clearly labels **AUTO**, **MANUAL**, and **MAY NEED MANUAL** steps in the TUI
 
-> **Honest limitation:** enabling Google Sign-In often requires a **Web OAuth client ID/secret**. Creating the OAuth consent screen and client can involve manual Google Cloud Console steps. The tool automates everything it safely can and provides clear guidance when a human step is required.
+> **Honest limitation:** with firebase-tools >= 15.6.0, the OAuth brand and Web client are created for you. You still need a browser Firebase login. Supabase requires a classic personal access token, GitHub requires `gh auth login`, and the Google OAuth consent screen may need to be published if it is in Testing. Older CLI versions fall back to the Identity Toolkit Admin API and require an existing Web OAuth client.
 
 ## SEO / GEO notes
 
@@ -39,7 +41,9 @@ This repository is written to be consumed by both humans and machines: descripti
 │   ├── setup.sh               # Non-interactive/CLI bootstrap
 │   ├── install-command.sh     # Installs a global keyword symlink
 │   ├── firebase-helpers.sh    # Firebase CLI operations (idempotent)
-│   ├── enable-google-auth.sh  # Enables Google provider via REST API
+│   ├── enable-google-auth.sh  # Enables provider + auto-creates OAuth client
+│   ├── configure-supabase.sh  # Enables Google in Supabase via Management API
+│   ├── set-github-secret.sh   # Stores GOOGLE_WEB_CLIENT_ID via gh CLI
 │   └── lib.sh                 # Shared UI/helpers
 ├── config/
 │   └── example.env            # Example config
@@ -106,7 +110,7 @@ fgs            # launches TUI
 fgs setup --help
 ```
 
-The installer symlinks the command into `~/.local/bin` (or `$FIREBASE_BOOTSTRAP_BIN_DIR`). If that dir isn't in your `PATH`, add:
+The installer symlinks the command into `~/.local/bin` (or `$FIREBASE_BOOTSTRAP_BIN_DIR`). This tool is bash-based: on Windows, run it inside **Git Bash** or **WSL**. `~/.local/bin` there maps to a Windows path such as `C:\Users\<you>\.local\bin`; to launch `fgs` from native Windows terminals, add that folder to your **Windows PATH manually**. Native PowerShell/CMD are not supported. Inside Bash, if the dir is not in your `PATH`, add:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
@@ -148,7 +152,7 @@ The script is **idempotent**: it reuses existing projects/apps and skips SHA-1 v
 
 ## Enabling Google Sign-In provider
 
-The setup attempts this automatically (unless `--skip-google-auth` is passed). To make it succeed non-interactively, provide a **Web OAuth client**:
+The setup enables Google automatically (unless `--skip-google-auth` is passed). With firebase-tools >= 15.6.0 it uses `firebase deploy --only auth`, which creates the OAuth brand and the "Web client (auto created by Google Service)" — no hand-made client needed. The generated client is saved to `output/google-auth.json`. If you already have a client, you can supply it explicitly:
 
 ```bash
 export GOOGLE_OAUTH_CLIENT_ID="xxxx.apps.googleusercontent.com"
@@ -156,18 +160,34 @@ export GOOGLE_OAUTH_CLIENT_SECRET="xxxx"
 ./scripts/enable-google-auth.sh my-app-12345
 ```
 
-### If you don't have an OAuth client yet
-1. Open Google Cloud Console for the same project
-2. Go to **APIs & Services > OAuth consent screen** and configure it (if required)
-3. Go to **APIs & Services > Credentials > Create Credentials > OAuth client ID**
-4. Choose **Web application** and create it
-5. Re-run the command above with the client ID/secret
+### Upgrade path (older CLI)
+```bash
+npm install -g --prefix ~/.local firebase-tools@latest
+# or: curl -sL https://firebase.tools | bash
+```
 
-### Auth for the REST API call
+If provisioning fails, the script falls back to the Identity Toolkit Admin API using the credentials above. Set `GOOGLE_AUTH_SUPPORT_EMAIL` for unattended runs; otherwise the TUI prompts for it.
+
+### Auth for the REST API fallback
 `scripts/enable-google-auth.sh` will try (in order):
 1. `ACCESS_TOKEN` env var
 2. `gcloud auth print-access-token`
 3. Service account from `GOOGLE_APPLICATION_CREDENTIALS_JSON` or `GOOGLE_APPLICATION_CREDENTIALS` (mints an access token using `python3` or `node`)
+
+## Downstream: Supabase and GitHub secrets
+
+The generated Web client ID is written to `output/google-auth.json`. Two optional steps consume it:
+
+```bash
+# Enable Google in a Supabase project (classic PAT required)
+SUPABASE_ACCESS_TOKEN=sbp_... ./scripts/configure-supabase.sh <supabase-project-ref>
+
+# Store the Web client ID as a GitHub Actions secret
+gh auth login
+./scripts/set-github-secret.sh owner/repo GOOGLE_WEB_CLIENT_ID
+```
+
+In the TUI, choose **10) Configure downstream**. In the CLI, pass `--supabase-ref <ref>` and `--github-repo owner/repo`. The Supabase callback URL is automatically added to the Google client's authorized redirect URIs when a Supabase ref is set.
 
 ## GitHub Actions ("one-click" from GitHub)
 
@@ -232,7 +252,7 @@ Yes. Choose “create a new project” and leave the project ID blank — the TU
 No. If missing, the TUI/CLI offers install methods: standalone curl installer, `npm install -g --prefix ~/.local firebase-tools` (no sudo), system npm, or sudo npm. You still complete the browser login (or use a service account in CI).
 
 ### Can it fully enable Google Sign-In automatically?
-It calls the Identity Toolkit Admin API to enable the Google provider. Google Sign-In often requires a Web OAuth client ID/secret; configuring the OAuth consent screen and client can involve manual Google Cloud Console steps. Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` when available.
+With firebase-tools >= 15.6.0 it runs `firebase deploy --only auth`, which creates the OAuth brand and Web client automatically, registers redirect URIs, and re-downloads configs with OAuth clients. It can also enable Google in Supabase via the Management API (needs `SUPABASE_ACCESS_TOKEN`) and set `GOOGLE_WEB_CLIENT_ID` on GitHub via `gh`. Older CLI versions fall back to the Identity Toolkit Admin API with `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET`.
 
 ### Which platforms are supported?
 Android, iOS, and Web — any combination. The tool creates/reuses the matching Firebase apps and downloads `google-services.json`, `GoogleService-Info.plist`, and `firebase-web-config.json`.
@@ -241,4 +261,4 @@ Android, iOS, and Web — any combination. The tool creates/reuses the matching 
 Yes. Projects, apps, and SHA-1 fingerprints are detected before creation/registration, making the flow idempotent.
 
 ### Can I run it from anywhere?
-Yes. Run `FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh` to install a global `fgs` command in `~/.local/bin`, then run `fgs` from any directory.
+Yes on Linux, macOS, WSL, and Git Bash: run `FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh` to install `fgs` into `~/.local/bin`. On Windows, run the installer in Git Bash and add the corresponding Windows folder (e.g. `C:\Users\<you>\.local\bin`) to your Windows PATH manually. Native PowerShell/CMD are not supported.
