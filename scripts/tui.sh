@@ -248,6 +248,38 @@ show_plan() {
 
 ensure_ready() {
   require_firebase
+
+  if [ -z "$DISPLAY_NAME" ] && [ -z "$PROJECT_ID" ]; then
+    DISPLAY_NAME="$(prompt "Display name (e.g. My App)" "My App")"
+  fi
+  if [ -z "$PROJECT_ID" ]; then
+    printf "%s No project ID set. I can generate one and create the Firebase project for you.\n" "$INFO" >&2
+    local suggested
+    suggested="$(suggest_project_id "${DISPLAY_NAME:-My App}")"
+    PROJECT_ID="$(prompt "Firebase project ID (globally unique; edit or accept)" "$suggested")"
+    DISPLAY_NAME="${DISPLAY_NAME:-$PROJECT_ID}"
+    save_env_file "$CONFIG_FILE"
+  fi
+  DISPLAY_NAME="${DISPLAY_NAME:-$PROJECT_ID}"
+
+  # Make sure at least one platform is selected/configured.
+  if [ "$DO_ANDROID" != "1" ] && [ "$DO_IOS" != "1" ] && [ "$DO_WEB" != "1" ]; then
+    warn "No platforms selected."
+    if confirm "Configure platforms now?" "y"; then
+      edit_config
+    fi
+  fi
+  if [ -z "$ANDROID_PACKAGE" ] && [ -z "$IOS_BUNDLE_ID" ] && [ -z "$WEB_APP_NAME" ]; then
+    warn "No app platforms configured."
+    ANDROID_PACKAGE="$(prompt "Android package name (blank to skip)" "")"
+    [ -n "$ANDROID_PACKAGE" ] && DO_ANDROID="1"
+    IOS_BUNDLE_ID="$(prompt "iOS bundle ID (blank to skip)" "")"
+    [ -n "$IOS_BUNDLE_ID" ] && DO_IOS="1"
+    WEB_APP_NAME="$(prompt "Web app name (blank to skip)" "${DISPLAY_NAME} Web")"
+    [ -n "$WEB_APP_NAME" ] && DO_WEB="1"
+    save_env_file "$CONFIG_FILE"
+  fi
+
   require_var "PROJECT_ID" "$PROJECT_ID"
   require_var "DISPLAY_NAME" "$DISPLAY_NAME"
   if [ "$DO_ANDROID" = "1" ]; then require_var "ANDROID_PACKAGE" "$ANDROID_PACKAGE"; fi
@@ -262,6 +294,8 @@ run_setup() {
   ensure_firebase_login
   ensure_ready
   ensure_project "$PROJECT_ID" "$DISPLAY_NAME"
+  # ensure_project may update PROJECT_ID if user retried with a new ID
+  save_env_file "$CONFIG_FILE"
 
   mkdir -p "$OUTPUT_DIR"
 
