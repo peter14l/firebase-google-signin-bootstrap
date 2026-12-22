@@ -1,36 +1,59 @@
-# Firebase Google Sign-In Bootstrap (Android / iOS / Web)
+# Firebase Google Sign-In Bootstrap
 
-A small, **cross-platform (bash)** toolkit to bootstrap Firebase for Google Sign-In with a **one-command CLI** or an **interactive, visually appealing TUI**.
+[![Website](https://img.shields.io/badge/website-live-1f5a43?style=flat-square)](https://peter14l.github.io/firebase-google-signin-bootstrap/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-c7a45a?style=flat-square)](./LICENSE)
+[![Bash](https://img.shields.io/badge/built%20with-bash-12271f?style=flat-square)](https://www.gnu.org/software/bash/)
+[![Firebase CLI](https://img.shields.io/badge/tooling-Firebase%20CLI-ffca28?style=flat-square)](https://firebase.google.com/docs/cli)
 
-It can:
+A one-command, **cross-platform bash toolkit** for bootstrapping **Firebase + Google Sign-In** across **Android, iOS, and Web**. It ships as an interactive TUI, a scriptable CLI, and a GitHub Actions workflow.
 
-- Create (or reuse) a **Firebase project** (via Firebase CLI)
-- Create (or reuse) **Android / iOS / Web** apps in that project
-- Add an **Android SHA-1** fingerprint to the Android app
-- Download the right config files:
+**[Visit the website →](https://peter14l.github.io/firebase-google-signin-bootstrap/)**
+
+No Firebase project yet? No Firebase CLI yet? The tool handles both: it can install the CLI, ask whether to integrate an existing project or create a new one, generate a globally unique project ID, create the Firebase project, register apps, add Android SHA-1 fingerprints, download config files, and attempt to enable the Google Sign-In provider.
+
+## What it does
+
+- Integrates an **existing Firebase project** or creates a **new one**
+- Creates or reuses **Android / iOS / Web** apps
+- Adds an **Android SHA-1 fingerprint** to the Android app
+- Downloads the correct config files:
   - `android/google-services.json`
   - `ios/GoogleService-Info.plist`
   - `web/firebase-web-config.json`
-- Attempt to **enable the Google Sign-In provider** in Firebase Auth (via Identity Toolkit Admin API)
+- Attempts to **enable the Google Sign-In provider** via the Identity Toolkit Admin API
+- Clearly labels **AUTO**, **MANUAL**, and **MAY NEED MANUAL** steps in the TUI
 
-> **Honest limitation (important):** "Enable Google Sign-In" often requires a **Web OAuth client ID/secret** for the project. Creating/configuring OAuth consent + OAuth clients can involve console/consent steps that aren't fully automatable in every environment. This repo automates everything it safely can, and gives a clear manual fallback when credentials are required.
+> **Honest limitation:** enabling Google Sign-In often requires a **Web OAuth client ID/secret**. Creating the OAuth consent screen and client can involve manual Google Cloud Console steps. The tool automates everything it safely can and provides clear guidance when a human step is required.
+
+## SEO / GEO notes
+
+This repository is written to be consumed by both humans and machines: descriptive README headings, explicit capabilities and limitations, structured metadata in `CITATION.cff`, JSON-LD on the website, canonical URLs, Open Graph/Twitter cards, `robots.txt`, `sitemap.xml`, and AI-crawler-friendly robots directives.
 
 ## Repo layout
 
 ```text
 .
-├── bootstrap                 # Launches the TUI (default)
+├── bootstrap                  # TUI launcher (also called via global keyword)
 ├── scripts/
-│   ├── tui.sh                # Interactive TUI menu
-│   ├── setup.sh              # Non-interactive/CLI bootstrap
-│   ├── firebase-helpers.sh   # Firebase CLI operations (idempotent)
-│   ├── enable-google-auth.sh # Enables Google provider via REST API
-│   └── lib.sh                # Shared UI/helpers
+│   ├── tui.sh                 # Interactive TUI menu
+│   ├── setup.sh               # Non-interactive/CLI bootstrap
+│   ├── install-command.sh     # Installs a global keyword symlink
+│   ├── firebase-helpers.sh    # Firebase CLI operations (idempotent)
+│   ├── enable-google-auth.sh  # Enables Google provider via REST API
+│   └── lib.sh                 # Shared UI/helpers
 ├── config/
-│   └── example.env           # Example config
+│   └── example.env            # Example config
+├── docs/                      # Website (GitHub Pages)
+│   ├── index.html             # SEO/GEO-optimized landing page
+│   ├── styles.css             # Typography, layout, transitions
+│   ├── main.js                # GSAP choreography + interactions
+│   └── assets/                # Favicon + Open Graph image
 ├── .github/workflows/
-│   └── setup.yml             # "One-click" GitHub Actions (workflow_dispatch)
-└── output/                   # Generated configs (gitignored)
+│   ├── setup.yml              # "One-click" GitHub Actions (workflow_dispatch)
+│   └── pages.yml              # Deploys docs/ to GitHub Pages
+├── CITATION.cff               # Machine-readable citation metadata
+├── LICENSE                    # MIT
+└── output/                    # Generated configs (gitignored)
 ```
 
 ## Prerequisites

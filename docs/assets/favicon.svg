@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="fgsbootstrap">
+  <rect width="64" height="64" rx="16" fill="#143c2e"/>
+  <path d="M32 10L13 20.5V43.5L32 54L51 43.5V20.5L32 10Z" fill="none" stroke="#d9e9df" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M32 22V33L39 37" fill="none" stroke="#d9e9df" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="32" cy="33" r="2.6" fill="#6fd39a"/>
+</svg>

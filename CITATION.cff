@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite it."
+title: "Firebase Google Sign-In Bootstrap"
+type: software
+authors:
+  - family-names: "Sengupta"
+    given-names: "Shreyas"
+    orcid: "https://github.com/peter14l"
+repository-code: "https://github.com/peter14l/firebase-google-signin-bootstrap"
+url: "https://peter14l.github.io/firebase-google-signin-bootstrap/"
+abstract: "A cross-platform bash TUI and CLI that bootstraps Firebase and Google Sign-In for Android, iOS, and Web."
+keywords:
+  - firebase
+  - google-sign-in
+  - android
+  - ios
+  - web
+  - firebase-cli
+  - oauth
+  - tui
+  - bash
+license: MIT
+version: 1.0.0
+date-released: 2026-12-22

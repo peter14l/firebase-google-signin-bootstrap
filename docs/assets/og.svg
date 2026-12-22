@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Firebase Google Sign-In Bootstrap">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5f2ea"/>
+      <stop offset="1" stop-color="#e7e0d0"/>
+    </linearGradient>
+    <linearGradient id="term" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#12271f"/>
+      <stop offset="1" stop-color="#0b1a14"/>
+    </linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#12271f" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <circle cx="1050" cy="90" r="220" fill="#6fb18e" opacity="0.18"/>
+  <circle cx="120" cy="580" r="200" fill="#c7a45a" opacity="0.13"/>
+
+  <g font-family="Georgia, serif" fill="#12271f">
+    <text x="80" y="205" font-size="76" letter-spacing="-2">Google Sign-In,</text>
+    <text x="80" y="292" font-size="76" font-style="italic" fill="#1f5a43" letter-spacing="-2">configured before</text>
+    <text x="80" y="379" font-size="76" letter-spacing="-2">your coffee cools.</text>
+  </g>
+  <text x="82" y="438" font-family="monospace" font-size="22" fill="#62746b" letter-spacing="3">ANDROID · IOS · WEB · ONE COMMAND</text>
+
+  <g transform="translate(720 150)">
+    <rect width="400" height="330" rx="18" fill="url(#term)" stroke="rgba(255,255,255,0.08)"/>
+    <rect width="400" height="44" rx="18" fill="rgba(255,255,255,0.04)"/>
+    <circle cx="24" cy="22" r="6" fill="#c46b5a"/>
+    <circle cx="44" cy="22" r="6" fill="#c9a85c"/>
+    <circle cx="64" cy="22" r="6" fill="#5ea679"/>
+    <text x="200" y="27" font-family="monospace" font-size="14" fill="#9fb7a9" text-anchor="middle">fgs — interactive setup</text>
+    <g font-family="monospace" font-size="16" fill="#c8d8cf">
+      <text x="28" y="88"><tspan fill="#6e8a7b">$</tspan> fgs</text>
+      <text x="28" y="126"><tspan fill="#6fd39a">✔</tspan> CLI authenticated</text>
+      <text x="28" y="158"><tspan fill="#6fd39a">✔</tspan> Project: create</text>
+      <text x="28" y="190"><tspan fill="#7aa5c9">➜</tspan> <tspan fill="#f1e5c3">my-app-261222</tspan></text>
+      <text x="28" y="222"><tspan fill="#6fd39a">✔</tspan> SHA-1 added</text>
+      <text x="28" y="254"><tspan fill="#d9b96d">⚠</tspan> Manual: OAuth client</text>
+    </g>
+    <rect x="28" y="284" width="344" height="5" rx="3" fill="rgba(255,255,255,0.08)"/>
+    <rect x="28" y="284" width="270" height="5" rx="3" fill="#37a06f"/>
+  </g>
+</svg>

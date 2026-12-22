@@ -1,0 +1,12 @@
+{
+  "name": "Firebase Google Sign-In Bootstrap",
+  "short_name": "fgsbootstrap",
+  "description": "One-command Firebase + Google Sign-In setup for Android, iOS, and Web.",
+  "start_url": "https://peter14l.github.io/firebase-google-signin-bootstrap/",
+  "display": "standalone",
+  "background_color": "#f5f2ea",
+  "theme_color": "#1a3f33",
+  "icons": [
+    { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
