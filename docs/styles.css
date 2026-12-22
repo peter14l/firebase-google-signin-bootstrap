@@ -275,6 +275,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 
 /* ---------- Workflow ---------- */
 .workflow { background: linear-gradient(180deg, transparent, rgba(237,232,220,0.85) 40%, transparent); }
+:root[data-theme="dark"] .workflow { background: linear-gradient(180deg, transparent, rgba(19, 34, 29, 0.92) 40%, transparent); }
 .workflow-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 70px; align-items: center; }
 .workflow-steps { display: grid; gap: 4px; }
 .step { display: grid; grid-template-columns: 52px 1fr; gap: 18px; padding: 22px 0; border-bottom: 1px solid var(--line); }
