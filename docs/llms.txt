@@ -5,7 +5,7 @@
 Official site: https://peter14l.github.io/firebase-google-signin-bootstrap/
 Source repository: https://github.com/peter14l/firebase-google-signin-bootstrap
 License: MIT
-Language/Platforms: Bash 3.2+, Linux, macOS, WSL, Git Bash on Windows (native PowerShell/CMD not supported)
+Language/Platforms: Bash 3.2+ (Linux/macOS/WSL/Git Bash) and native Windows PowerShell 5.1+/PowerShell 7 (no WSL/Git Bash required on Windows)
 
 ## Summary
 
@@ -26,7 +26,7 @@ Firebase Google Sign-In Bootstrap automates the repetitive setup steps required 
 - Re-downloads Android/iOS/Web configs after enabling so oauth_client and default_web_client_id are present, and writes output/google-auth.json with the generated Web client.
 - Optionally enables Google in Supabase through PATCH /v1/projects/{ref}/config/auth and stores GOOGLE_WEB_CLIENT_ID as a GitHub Actions secret via the gh CLI.
 - Falls back to the Identity Toolkit Admin API on older CLI versions when an OAuth client is supplied.
-- Installable global keyword launcher: FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh (installs to ~/.local/bin inside Bash; Windows users must add that folder to Windows PATH manually).
+- Installable global keyword launcher: bash: `FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh` (installs to ~/.local/bin). Native Windows: `powershell -ExecutionPolicy Bypass -File .\windows\install-command.ps1 -Name fgs` (adds %USERPROFILE%\.firebase-bootstrap\bin to Windows user PATH).
 - GitHub Actions `workflow_dispatch` for CI-based setup with service-account auth.
 
 ## Limitations / manual steps

@@ -43,7 +43,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=2">
+  <link rel="stylesheet" href="./styles.css?v=3">
 
   <!-- Structured data (SEO / GEO) -->
   <script type="application/ld+json">
@@ -393,9 +393,9 @@
           <p class="section-lede">Use it as a local TUI, a scripted CLI, or a GitHub Action. Pick whichever fits your day.</p>
 
           <div class="install-notes">
-            <div class="note"><span class="note-icon">↳</span><p>Works on Linux, macOS, WSL, and Git Bash on Windows.</p></div>
+            <div class="note"><span class="note-icon">↳</span><p>Works on Linux, macOS, WSL, and natively on Windows via PowerShell (or Git Bash).</p></div>
             <div class="note"><span class="note-icon">↳</span><p>Firebase CLI install is offered automatically if missing.</p></div>
-            <div class="note"><span class="note-icon">↳</span><p>Global keyword installs to <code>~/.local/bin</code> inside Bash. On Windows, add that folder to your Windows PATH manually; native PowerShell/CMD are not supported.</p></div>
+            <div class="note"><span class="note-icon">↳</span><p>Bash installs <code>fgs</code> to <code>~/.local/bin</code>. Native Windows: run <code>.\fgs.cmd</code> or install a global command with <code>windows\install-command.ps1</code> (adds to Windows user PATH).</p></div>
           </div>
         </div>
 
@@ -403,7 +403,8 @@
           <div class="code-card">
             <div class="code-head">
               <div class="code-tabs" role="tablist" aria-label="Install methods">
-                <button class="code-tab is-active" id="tab-terminal" data-tab="terminal" role="tab" aria-selected="true" aria-controls="code-panel-terminal">Terminal</button>
+                <button class="code-tab is-active" id="tab-terminal" data-tab="terminal" role="tab" aria-selected="true" aria-controls="code-panel-terminal">Bash</button>
+                <button class="code-tab" id="tab-windows" data-tab="windows" role="tab" aria-selected="false" aria-controls="code-panel-windows">Windows (native)</button>
                 <button class="code-tab" id="tab-cli" data-tab="cli" role="tab" aria-selected="false" aria-controls="code-panel-cli">CLI</button>
                 <button class="code-tab" id="tab-actions" data-tab="actions" role="tab" aria-selected="false" aria-controls="code-panel-actions">Actions</button>
               </div>
@@ -420,29 +421,47 @@ chmod +x ./bootstrap ./scripts/*.sh
 # 2. Optional: install a global keyword
 #    Linux / macOS / WSL / Git Bash:
 FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh
-#    Windows: add ~/.local/bin (inside Git Bash) to Windows PATH manually
 
 # 3. Launch the TUI
 ./bootstrap   # or: fgs</code></pre>
               </div>
 
+              <div id="code-panel-windows" data-tab-panel="windows" role="tabpanel" aria-labelledby="tab-windows" hidden>
+<pre><code data-code># Native Windows (PowerShell 5.1+ or PowerShell 7 / pwsh)
+git clone https://github.com/peter14l/firebase-google-signin-bootstrap.git
+cd firebase-google-signin-bootstrap
+
+# Launch the native TUI (no Git Bash / WSL required)
+.gs.cmd
+# or:
+powershell -ExecutionPolicy Bypass -File .\windowsgs.ps1
+
+# Optional: install a global "fgs" command (adds to Windows user PATH)
+powershell -ExecutionPolicy Bypass -File .\windows\install-command.ps1 -Name fgs
+# then open a new terminal and run: fgs
+
+# The Windows bootstrap can auto-install the standalone Firebase CLI
+# (firebase-tools-win.exe) if it is missing.</code></pre>
+              </div>
+
               <div id="code-panel-cli" data-tab-panel="cli" role="tabpanel" aria-labelledby="tab-cli" hidden>
-<pre><code data-code># Create a new project (Google provider + OAuth client are automatic)
+<pre><code data-code># Bash / Linux / macOS / WSL / Git Bash
 ./scripts/setup.sh --new-project \
   --project my-app-12345 \
   --name "My App" \
   --support-email dev@myapp.com \
   --android-package com.example.app \
-  --android-sha1 "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD" \
   --supabase-ref my-supabase-ref \
   --github-repo owner/repo
 
-# Or integrate an existing project
-./scripts/setup.sh --existing-project \
-  --project my-existing-project-id \
-  --android-package com.example.app \
-  --ios-bundle-id com.example.app \
-  --web-name "My App Web"</code></pre>
+# Native Windows PowerShell
+.\windowsgs.ps1 setup --NewProject `
+  --Project my-app-12345 `
+  --Name "My App" `
+  --SupportEmail dev@myapp.com `
+  --AndroidPackage com.example.app `
+  --SupabaseRef my-supabase-ref `
+  --GithubRepo owner/repo</code></pre>
               </div>
 
               <div id="code-panel-actions" data-tab-panel="actions" role="tabpanel" aria-labelledby="tab-actions" hidden>
@@ -534,6 +553,6 @@ Actions → Firebase Google Sign-In Bootstrap → Run workflow
   <!-- GSAP + ScrollTrigger -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" integrity="sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
-  <script src="./main.js?v=4" defer></script>
+  <script src="./main.js?v=5" defer></script>
 </body>
 </html>

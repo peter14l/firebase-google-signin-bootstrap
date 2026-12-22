@@ -76,10 +76,22 @@ This repository is written to be consumed by both humans and machines: descripti
 
 ## Quick start (interactive TUI)
 
+### Linux / macOS / WSL / Git Bash
+
 ```bash
 chmod +x ./bootstrap ./scripts/*.sh
 ./bootstrap
 ```
+
+### Windows (native PowerShell, no Git Bash / WSL required)
+
+```powershell
+.gs.cmd
+# or:
+powershell -ExecutionPolicy Bypass -File .\windowsgs.ps1
+```
+
+The native Windows bootstrap can auto-download the official standalone `firebase-tools-win.exe` if Firebase CLI is missing.
 
 The TUI lets you:
 - choose **existing Firebase project** or **create a new one**
@@ -110,7 +122,7 @@ fgs            # launches TUI
 fgs setup --help
 ```
 
-The installer symlinks the command into `~/.local/bin` (or `$FIREBASE_BOOTSTRAP_BIN_DIR`). This tool is bash-based: on Windows, run it inside **Git Bash** or **WSL**. `~/.local/bin` there maps to a Windows path such as `C:\Users\<you>\.local\bin`; to launch `fgs` from native Windows terminals, add that folder to your **Windows PATH manually**. Native PowerShell/CMD are not supported. Inside Bash, if the dir is not in your `PATH`, add:
+The installer symlinks the command into `~/.local/bin` (or `$FIREBASE_BOOTSTRAP_BIN_DIR`). If that dir is not in your Bash `PATH`, add:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
@@ -122,7 +134,29 @@ To uninstall:
 ./scripts/install-command.sh --name fgs --uninstall
 ```
 
+### Windows (native PowerShell / cmd)
+
+```powershell
+# Install a global "fgs" command (adds %USERPROFILE%\.firebase-bootstrap\bin to Windows user PATH)
+powershell -ExecutionPolicy Bypass -File .\windows\install-command.ps1 -Name fgs
+```
+
+Open a new terminal, then run:
+
+```powershell
+fgs
+fgs setup -Help
+```
+
+To uninstall:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\windows\install-command.ps1 -Name fgs -Uninstall
+```
+
 ## Quick start (CLI / non-interactive)
+
+### Bash
 
 ```bash
 # If you don't have Firebase CLI yet, the script can install it for you (interactive mode).
@@ -185,6 +219,14 @@ SUPABASE_ACCESS_TOKEN=sbp_... ./scripts/configure-supabase.sh <supabase-project-
 # Store the Web client ID as a GitHub Actions secret
 gh auth login
 ./scripts/set-github-secret.sh owner/repo GOOGLE_WEB_CLIENT_ID
+```
+
+Native Windows PowerShell equivalents:
+
+```powershell
+$env:SUPABASE_ACCESS_TOKEN="sbp_..."
+.\windows\fgs.ps1 setup --Project my-app --SkipGoogleAuth --SupabaseRef <supabase-project-ref>
+# or use the TUI: .\fgs.cmd -> 10) Configure downstream
 ```
 
 In the TUI, choose **10) Configure downstream**. In the CLI, pass `--supabase-ref <ref>` and `--github-repo owner/repo`. The Supabase callback URL is automatically added to the Google client's authorized redirect URIs when a Supabase ref is set.
@@ -261,4 +303,4 @@ Android, iOS, and Web — any combination. The tool creates/reuses the matching 
 Yes. Projects, apps, and SHA-1 fingerprints are detected before creation/registration, making the flow idempotent.
 
 ### Can I run it from anywhere?
-Yes on Linux, macOS, WSL, and Git Bash: run `FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh` to install `fgs` into `~/.local/bin`. On Windows, run the installer in Git Bash and add the corresponding Windows folder (e.g. `C:\Users\<you>\.local\bin`) to your Windows PATH manually. Native PowerShell/CMD are not supported.
+Yes. On Linux/macOS/WSL/Git Bash, run `FIREBASE_BOOTSTRAP_CMD=fgs ./scripts/install-command.sh` (installs to `~/.local/bin`). On native Windows, run `powershell -ExecutionPolicy Bypass -File .\windows\install-command.ps1 -Name fgs` (adds `%USERPROFILE%\.firebase-bootstrap\bin` to the Windows user PATH). Then run `fgs` from a new terminal.
