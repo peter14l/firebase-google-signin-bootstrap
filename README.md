@@ -1,0 +1,154 @@
+# Firebase Google Sign-In Bootstrap (Android / iOS / Web)
+
+A small, **cross-platform (bash)** toolkit to bootstrap Firebase for Google Sign-In with a **one-command CLI** or an **interactive, visually appealing TUI**.
+
+It can:
+
+- Create (or reuse) a **Firebase project** (via Firebase CLI)
+- Create (or reuse) **Android / iOS / Web** apps in that project
+- Add an **Android SHA-1** fingerprint to the Android app
+- Download the right config files:
+  - `android/google-services.json`
+  - `ios/GoogleService-Info.plist`
+  - `web/firebase-web-config.json`
+- Attempt to **enable the Google Sign-In provider** in Firebase Auth (via Identity Toolkit Admin API)
+
+> **Honest limitation (important):** "Enable Google Sign-In" often requires a **Web OAuth client ID/secret** for the project. Creating/configuring OAuth consent + OAuth clients can involve console/consent steps that aren't fully automatable in every environment. This repo automates everything it safely can, and gives a clear manual fallback when credentials are required.
+
+## Repo layout
+
+```text
+.
+├── bootstrap                 # Launches the TUI (default)
+├── scripts/
+│   ├── tui.sh                # Interactive TUI menu
+│   ├── setup.sh              # Non-interactive/CLI bootstrap
+│   ├── firebase-helpers.sh   # Firebase CLI operations (idempotent)
+│   ├── enable-google-auth.sh # Enables Google provider via REST API
+│   └── lib.sh                # Shared UI/helpers
+├── config/
+│   └── example.env           # Example config
+├── .github/workflows/
+│   └── setup.yml             # "One-click" GitHub Actions (workflow_dispatch)
+└── output/                   # Generated configs (gitignored)
+```
+
+## Prerequisites
+
+**Required**
+- [Firebase CLI](https://firebase.google.com/docs/cli) (`firebase`)
+- `bash` (macOS/Linux/WSL/Git Bash)
+- `curl` (for the Google-auth enable step)
+
+**Optional (recommended)**
+- `node` or `python3` (more reliable JSON parsing / service-account token minting)
+- `gcloud` (convenient auth for the REST API step)
+- `openssl` (only needed for service-account token signing in some environments)
+
+## Quick start (interactive TUI)
+
+```bash
+chmod +x ./bootstrap ./scripts/*.sh
+./bootstrap
+```
+
+The TUI lets you:
+- configure project/app identifiers
+- toggle Android/iOS/Web targets
+- run the full setup
+- run individual steps (enable Google auth only / add SHA-1 only / download configs only)
+
+Config is saved to `config/.env`.
+
+## Quick start (CLI / non-interactive)
+
+```bash
+# Login once (interactive) OR use a service account in CI (see below)
+firebase login
+
+./scripts/setup.sh \
+  --project my-app-12345 \
+  --name "My App" \
+  --android-package com.example.app \
+  --android-sha1 "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD" \
+  --ios-bundle-id com.example.app \
+  --web-name "My App Web" \
+  --output-dir ./output
+```
+
+The script is **idempotent**: it reuses existing projects/apps and skips SHA-1 values that are already registered.
+
+## Enabling Google Sign-In provider
+
+The setup attempts this automatically (unless `--skip-google-auth` is passed). To make it succeed non-interactively, provide a **Web OAuth client**:
+
+```bash
+export GOOGLE_OAUTH_CLIENT_ID="xxxx.apps.googleusercontent.com"
+export GOOGLE_OAUTH_CLIENT_SECRET="xxxx"
+./scripts/enable-google-auth.sh my-app-12345
+```
+
+### If you don't have an OAuth client yet
+1. Open Google Cloud Console for the same project
+2. Go to **APIs & Services > OAuth consent screen** and configure it (if required)
+3. Go to **APIs & Services > Credentials > Create Credentials > OAuth client ID**
+4. Choose **Web application** and create it
+5. Re-run the command above with the client ID/secret
+
+### Auth for the REST API call
+`scripts/enable-google-auth.sh` will try (in order):
+1. `ACCESS_TOKEN` env var
+2. `gcloud auth print-access-token`
+3. Service account from `GOOGLE_APPLICATION_CREDENTIALS_JSON` or `GOOGLE_APPLICATION_CREDENTIALS` (mints an access token using `python3` or `node`)
+
+## GitHub Actions ("one-click" from GitHub)
+
+A `workflow_dispatch` workflow is included: `.github/workflows/setup.yml`.
+
+### Required repo secret
+- `GOOGLE_APPLICATION_CREDENTIALS_JSON` – the full JSON of a GCP service account key
+
+### Optional repo secrets (for enabling Google provider)
+- `GOOGLE_OAUTH_CLIENT_ID`
+- `GOOGLE_OAUTH_CLIENT_SECRET`
+
+### Recommended service account roles
+Grant the service account access to the target project/folder as appropriate. Commonly needed:
+- `roles/firebase.admin` (or Firebase Editor/Admin equivalent)
+- `roles/serviceusage.serviceUsageAdmin` (if enabling APIs)
+- Identity Toolkit / Auth admin permissions (project Editor often covers this; tighten per your org)
+
+> Exact roles vary by org policy. If a step fails with PERMISSION_DENIED, the error will indicate which API/permission is missing.
+
+### Run it
+1. Push this repo to GitHub
+2. Add the secrets above
+3. Go to **Actions > Firebase Google Sign-In Bootstrap > Run workflow**
+4. Download the generated configs from the workflow artifact
+
+## Outputs
+
+Configs are written to `output/` (or your chosen `--output-dir`):
+
+- `output/android/google-services.json`
+- `output/ios/GoogleService-Info.plist`
+- `output/web/firebase-web-config.json`
+
+**Security note:** these files contain project/app identifiers. Treat them according to your project's policies (many teams commit them; some prefer not to). The repo `.gitignore` ignores `output/` by default.
+
+## Typical next steps (in your app)
+
+- **Android**: place `google-services.json` in `android/app/`, add Firebase/Google Sign-In SDK, register SHA-1/SHA-256 for release keys too.
+- **iOS**: add `GoogleService-Info.plist` to the Xcode target, configure URL scheme / reversed client ID, add Firebase/Google Sign-In SDK.
+- **Web**: use the values from `firebase-web-config.json` to initialize Firebase and enable Google provider in your auth flow.
+
+## Troubleshooting
+
+- **`firebase projects:create` fails**: project ID may be taken, or your account lacks permission to create projects. Create the GCP project manually, then run `firebase projects:addfirebase <id>` and rerun this tool.
+- **SHA-1 format error**: use `AA:BB:CC:...:FF` (40 hex chars, colon-separated).
+- **Google provider enable fails with client/credential error**: supply `GOOGLE_OAUTH_CLIENT_ID/SECRET` from a Web OAuth client in the same project.
+- **PERMISSION_DENIED from Identity Toolkit API**: ensure the Identity Toolkit API is enabled and the caller has Auth admin rights.
+
+## License
+
+Add a license of your choice before publishing (MIT is a common default).

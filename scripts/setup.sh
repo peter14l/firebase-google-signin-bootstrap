@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# Non-interactive / CLI entrypoint for firebase-google-signin-bootstrap.
+# Wraps the same helpers the TUI uses.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=lib.sh
+. "$SCRIPT_DIR/lib.sh"
+# shellcheck source=firebase-helpers.sh
+. "$SCRIPT_DIR/firebase-helpers.sh"
+
+usage() {
+  cat <<USAGE
+Usage: $(basename "$0") [options]
+
+One-command bootstrap for Firebase project + apps + Google Sign-In setup.
+
+Options:
+  --project ID              Firebase project ID (required)
+  --name NAME               Display name (default: project ID)
+  --android-package NAME    Android package name (e.g. com.example.app)
+  --android-sha1 SHA1       Android SHA-1 fingerprint (AA:BB:...:FF)
+  --ios-bundle-id ID        iOS bundle ID
+  --web-name NAME           Web app display name
+  --output-dir DIR          Output dir for config files (default: ./output)
+  --config FILE             Load/save env config file (default: ./config/.env)
+  --enable-google-auth      Attempt to enable Google Sign-In provider (default)
+  --skip-google-auth        Skip enabling Google Sign-In provider
+  --non-interactive         Do not prompt; fail on missing required inputs
+  -h, --help                Show this help
+
+Environment (optional):
+  GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET  Web OAuth client for Google provider
+  ACCESS_TOKEN or gcloud auth or GOOGLE_APPLICATION_CREDENTIALS(_JSON) for Auth API calls
+
+Examples:
+  $(basename "$0") --project my-app-123 --android-package com.example.app --android-sha1 "AA:BB:..."
+  $(basename "$0") --project my-app-123 --android-package com.example.app --ios-bundle-id com.example.app --web-name "My Web"
+USAGE
+}
+
+CONFIG_FILE="$ROOT_DIR/config/.env"
+PROJECT_ID="${PROJECT_ID:-}"
+DISPLAY_NAME="${DISPLAY_NAME:-}"
+ANDROID_PACKAGE="${ANDROID_PACKAGE:-}"
+ANDROID_SHA1="${ANDROID_SHA1:-}"
+IOS_BUNDLE_ID="${IOS_BUNDLE_ID:-}"
+WEB_APP_NAME="${WEB_APP_NAME:-}"
+OUTPUT_DIR="${OUTPUT_DIR:-$ROOT_DIR/output}"
+DO_ENABLE_GOOGLE_AUTH=1
+NONINTERACTIVE="${NONINTERACTIVE:-0}"
+
+# Load config if present (before args so args override)
+if [ -f "$CONFIG_FILE" ]; then
+  load_env_file "$CONFIG_FILE"
+fi
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --project) PROJECT_ID="$2"; shift 2 ;;
+    --name) DISPLAY_NAME="$2"; shift 2 ;;
+    --android-package) ANDROID_PACKAGE="$2"; shift 2 ;;
+    --android-sha1) ANDROID_SHA1="$2"; shift 2 ;;
+    --ios-bundle-id) IOS_BUNDLE_ID="$2"; shift 2 ;;
+    --web-name) WEB_APP_NAME="$2"; shift 2 ;;
+    --output-dir) OUTPUT_DIR="$2"; shift 2 ;;
+    --config) CONFIG_FILE="$2"; load_env_file "$CONFIG_FILE"; shift 2 ;;
+    --enable-google-auth) DO_ENABLE_GOOGLE_AUTH=1; shift ;;
+    --skip-google-auth) DO_ENABLE_GOOGLE_AUTH=0; shift ;;
+    --non-interactive) NONINTERACTIVE=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "Unknown argument: $1 (use --help)" ;;
+  esac
+done
+
+DISPLAY_NAME="${DISPLAY_NAME:-$PROJECT_ID}"
+
+if [ "$NONINTERACTIVE" != "1" ]; then
+  # Light interactive fallback for missing required fields
+  [ -n "$PROJECT_ID" ] || PROJECT_ID="$(prompt "Firebase project ID" "")"
+  [ -n "$DISPLAY_NAME" ] || DISPLAY_NAME="$(prompt "Display name" "$PROJECT_ID")"
+fi
+
+require_var "PROJECT_ID" "$PROJECT_ID"
+require_var "DISPLAY_NAME" "$DISPLAY_NAME"
+
+if [ -z "$ANDROID_PACKAGE" ] && [ -z "$IOS_BUNDLE_ID" ] && [ -z "$WEB_APP_NAME" ]; then
+  die "Specify at least one of --android-package, --ios-bundle-id, or --web-name"
+fi
+
+ensure_firebase_login
+ensure_project "$PROJECT_ID" "$DISPLAY_NAME"
+mkdir -p "$OUTPUT_DIR"
+
+ANDROID_APP_ID=""
+IOS_APP_ID=""
+WEB_APP_ID=""
+
+if [ -n "$ANDROID_PACKAGE" ]; then
+  ANDROID_APP_ID="$(ensure_android_app "$PROJECT_ID" "$ANDROID_PACKAGE" "$DISPLAY_NAME")"
+  add_android_sha "$PROJECT_ID" "$ANDROID_APP_ID" "$ANDROID_SHA1"
+  download_android_config "$PROJECT_ID" "$ANDROID_APP_ID" "$OUTPUT_DIR"
+fi
+
+if [ -n "$IOS_BUNDLE_ID" ]; then
+  IOS_APP_ID="$(ensure_ios_app "$PROJECT_ID" "$IOS_BUNDLE_ID" "$DISPLAY_NAME")"
+  download_ios_config "$PROJECT_ID" "$IOS_APP_ID" "$OUTPUT_DIR"
+fi
+
+if [ -n "$WEB_APP_NAME" ]; then
+  WEB_APP_ID="$(ensure_web_app "$PROJECT_ID" "$WEB_APP_NAME")"
+  download_web_config "$PROJECT_ID" "$WEB_APP_ID" "$OUTPUT_DIR"
+fi
+
+if [ "$DO_ENABLE_GOOGLE_AUTH" = "1" ]; then
+  if [ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ] && [ -n "${GOOGLE_OAUTH_CLIENT_SECRET:-}" ]; then
+    "$SCRIPT_DIR/enable-google-auth.sh" "$PROJECT_ID" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" || warn "Google auth enable step failed."
+  else
+    warn "Skipping automatic Google-auth enable: GOOGLE_OAUTH_CLIENT_ID/SECRET not set."
+    warn "Run: GOOGLE_OAUTH_CLIENT_ID=... GOOGLE_OAUTH_CLIENT_SECRET=... $SCRIPT_DIR/enable-google-auth.sh $PROJECT_ID"
+  fi
+fi
+
+save_env_file "$CONFIG_FILE"
+
+header "Summary"
+printf "  Project:     %s\n" "$PROJECT_ID"
+[ -n "$ANDROID_APP_ID" ] && printf "  Android:     %s (%s)\n" "$ANDROID_PACKAGE" "$ANDROID_APP_ID"
+[ -n "$IOS_APP_ID" ] && printf "  iOS:         %s (%s)\n" "$IOS_BUNDLE_ID" "$IOS_APP_ID"
+[ -n "$WEB_APP_ID" ] && printf "  Web:         %s (%s)\n" "$WEB_APP_NAME" "$WEB_APP_ID"
+printf "  Output dir:  %s\n" "$OUTPUT_DIR"
+ok "Bootstrap complete."

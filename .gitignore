@@ -1,0 +1,16 @@
+# Local env / secrets
+.env
+config/.env
+*.local.env
+
+# Generated credentials/config outputs (may contain sensitive IDs; review before committing)
+output/
+**/google-services.json
+**/GoogleService-Info.plist
+**/firebase-web-config.json
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

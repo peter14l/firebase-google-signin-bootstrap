@@ -1,0 +1,316 @@
+#!/usr/bin/env bash
+# Interactive cross-platform TUI for Firebase Google Sign-In bootstrap.
+# No external TUI dependencies (gum/whiptail not required). Uses ANSI + basic prompts.
+
+set -o pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=lib.sh
+. "$SCRIPT_DIR/lib.sh"
+# shellcheck source=firebase-helpers.sh
+. "$SCRIPT_DIR/firebase-helpers.sh"
+
+CONFIG_FILE="${CONFIG_FILE:-$ROOT_DIR/config/.env}"
+OUTPUT_DIR_DEFAULT="$ROOT_DIR/output"
+
+# State
+PROJECT_ID="${PROJECT_ID:-}"
+DISPLAY_NAME="${DISPLAY_NAME:-}"
+ANDROID_PACKAGE="${ANDROID_PACKAGE:-}"
+ANDROID_SHA1="${ANDROID_SHA1:-}"
+IOS_BUNDLE_ID="${IOS_BUNDLE_ID:-}"
+WEB_APP_NAME="${WEB_APP_NAME:-}"
+OUTPUT_DIR="${OUTPUT_DIR:-$OUTPUT_DIR_DEFAULT}"
+DO_ANDROID="1"
+DO_IOS="1"
+DO_WEB="1"
+DO_ENABLE_GOOGLE_AUTH="1"
+
+LAST_ANDROID_APP_ID=""
+LAST_IOS_APP_ID=""
+LAST_WEB_APP_ID=""
+
+clear_screen() {
+  if have tput; then tput clear 2>/dev/null || true; else printf '\033c'; fi
+}
+
+banner() {
+  clear_screen
+  cat <<'BANNER'
+   ____                   _        ____  _                ___       
+  / ___| ___   ___   __ _| | ___  / ___|(_) __ _ _ __    |_ _|_ __  
+ | |  _ / _ \ / _ \ / _` | |/ _ \ \___ \| |/ _` | '_ \    | || '_ \ 
+ | |_| | (_) | (_) | (_| | |  __/  ___) | | (_| | | | |   | || | | |
+  \____|\___/ \___/ \__, |_|\___| |____/|_|\__, |_| |_|  |___|_| |_|
+                    |___/                  |___/                    
+        Firebase + Google Sign-In bootstrap (Android / iOS / Web)
+BANNER
+  hr
+}
+
+status_line() {
+  local label="$1"
+  local val="$2"
+  if [ -n "$val" ]; then
+    printf "  %-18s ${GREEN}%s${RESET}\n" "$label:" "$val"
+  else
+    printf "  %-18s ${DIM}(not set)${RESET}\n" "$label:" 
+  fi
+}
+
+show_config() {
+  banner
+  printf "${BOLD}Current configuration${RESET}\n"
+  status_line "Project ID" "$PROJECT_ID"
+  status_line "Display name" "$DISPLAY_NAME"
+  status_line "Android package" "$ANDROID_PACKAGE"
+  status_line "Android SHA-1" "$ANDROID_SHA1"
+  status_line "iOS bundle ID" "$IOS_BUNDLE_ID"
+  status_line "Web app name" "$WEB_APP_NAME"
+  status_line "Output dir" "$OUTPUT_DIR"
+  printf "\n${BOLD}Targets${RESET}\n"
+  printf "  Android: %s   iOS: %s   Web: %s   Enable Google Auth: %s\n" \
+    "$([ "$DO_ANDROID" = "1" ] && printf "${GREEN}ON${RESET}" || printf "${DIM}off${RESET}")" \
+    "$([ "$DO_IOS" = "1" ] && printf "${GREEN}ON${RESET}" || printf "${DIM}off${RESET}")" \
+    "$([ "$DO_WEB" = "1" ] && printf "${GREEN}ON${RESET}" || printf "${DIM}off${RESET}")" \
+    "$([ "$DO_ENABLE_GOOGLE_AUTH" = "1" ] && printf "${GREEN}ON${RESET}" || printf "${DIM}off${RESET}")"
+  printf "\n${DIM}Config file: %s${RESET}\n" "$CONFIG_FILE"
+}
+
+edit_config() {
+  banner
+  printf "${BOLD}Configure project${RESET}\n\n"
+  PROJECT_ID="$(prompt "Firebase project ID (unique, e.g. my-app-123)" "$PROJECT_ID")"
+  DISPLAY_NAME="$(prompt "Display name" "${DISPLAY_NAME:-$PROJECT_ID}")"
+  ANDROID_PACKAGE="$(prompt "Android package name (com.example.app, blank to skip)" "$ANDROID_PACKAGE")"
+  if [ -n "$ANDROID_PACKAGE" ]; then
+    ANDROID_SHA1="$(prompt "Android SHA-1 fingerprint (AA:BB:... optional)" "$ANDROID_SHA1")"
+    DO_ANDROID="1"
+  else
+    DO_ANDROID="0"
+  fi
+  IOS_BUNDLE_ID="$(prompt "iOS bundle ID (com.example.app, blank to skip)" "$IOS_BUNDLE_ID")"
+  [ -n "$IOS_BUNDLE_ID" ] && DO_IOS="1" || DO_IOS="0"
+  WEB_APP_NAME="$(prompt "Web app name (blank to skip)" "${WEB_APP_NAME:-$DISPLAY_NAME Web}")"
+  # If user explicitly blanks it out, respect that
+  if [ -z "$WEB_APP_NAME" ]; then DO_WEB="0"; else DO_WEB="1"; fi
+  OUTPUT_DIR="$(prompt "Output directory for config files" "$OUTPUT_DIR")"
+
+  printf "\n"
+  if confirm "Enable Google Sign-In provider during setup?" "y"; then
+    DO_ENABLE_GOOGLE_AUTH="1"
+  else
+    DO_ENABLE_GOOGLE_AUTH="0"
+  fi
+
+  # Normalize
+  if [ -n "$ANDROID_SHA1" ]; then
+    ANDROID_SHA1="$(normalize_sha1 "$ANDROID_SHA1")"
+    if ! is_sha1 "$ANDROID_SHA1"; then
+      warn "SHA-1 doesn't look valid (expected AA:BB:...:FF). You can fix it later."
+    fi
+  fi
+
+  save_env_file "$CONFIG_FILE"
+  ok "Configuration updated."
+  pause
+}
+
+toggle_targets() {
+  banner
+  printf "${BOLD}Toggle targets${RESET}\n\n"
+  if confirm "Include Android?" "$([ "$DO_ANDROID" = "1" ] && echo y || echo n)"; then DO_ANDROID="1"; else DO_ANDROID="0"; fi
+  if confirm "Include iOS?" "$([ "$DO_IOS" = "1" ] && echo y || echo n)"; then DO_IOS="1"; else DO_IOS="0"; fi
+  if confirm "Include Web?" "$([ "$DO_WEB" = "1" ] && echo y || echo n)"; then DO_WEB="1"; else DO_WEB="0"; fi
+  if confirm "Enable Google Sign-In provider?" "$([ "$DO_ENABLE_GOOGLE_AUTH" = "1" ] && echo y || echo n)"; then DO_ENABLE_GOOGLE_AUTH="1"; else DO_ENABLE_GOOGLE_AUTH="0"; fi
+  ok "Targets updated."
+  pause
+}
+
+check_deps() {
+  banner
+  header "Dependency check"
+  local ok_all=1
+  if have firebase; then ok "firebase CLI: $(firebase --version 2>/dev/null | head -n1)"; else err "firebase CLI: NOT FOUND (required)"; ok_all=0; fi
+  if have curl; then ok "curl: found"; else err "curl: NOT FOUND (required for enabling Google auth)"; ok_all=0; fi
+  if have gcloud; then ok "gcloud: found (optional, helps auth)"; else warn "gcloud: not found (optional)"; fi
+  if have node; then ok "node: found (optional, improves JSON parsing/token minting)"; else warn "node: not found (optional)"; fi
+  if have python3; then ok "python3: found (optional, improves JSON parsing/token minting)"; else warn "python3: not found (optional)"; fi
+  if have openssl; then ok "openssl: found (optional, used for service-account token signing)"; else warn "openssl: not found (optional; needed only for SA auth without cryptography lib)"; fi
+  printf "\n"
+  if [ "$ok_all" = "1" ]; then
+    ok "Minimum dependencies look good."
+  else
+    warn "Some required dependencies are missing."
+  fi
+  pause
+}
+
+ensure_ready() {
+  require_firebase
+  require_var "PROJECT_ID" "$PROJECT_ID"
+  require_var "DISPLAY_NAME" "$DISPLAY_NAME"
+  if [ "$DO_ANDROID" = "1" ]; then require_var "ANDROID_PACKAGE" "$ANDROID_PACKAGE"; fi
+  if [ "$DO_IOS" = "1" ]; then require_var "IOS_BUNDLE_ID" "$IOS_BUNDLE_ID"; fi
+  if [ "$DO_WEB" = "1" ]; then require_var "WEB_APP_NAME" "$WEB_APP_NAME"; fi
+}
+
+run_setup() {
+  banner
+  printf "${BOLD}Running setup${RESET}\n"
+  hr
+  ensure_firebase_login
+  ensure_ready
+  ensure_project "$PROJECT_ID" "$DISPLAY_NAME"
+
+  mkdir -p "$OUTPUT_DIR"
+
+  if [ "$DO_ANDROID" = "1" ]; then
+    LAST_ANDROID_APP_ID="$(ensure_android_app "$PROJECT_ID" "$ANDROID_PACKAGE" "$DISPLAY_NAME")"
+    export LAST_ANDROID_APP_ID
+    add_android_sha "$PROJECT_ID" "$LAST_ANDROID_APP_ID" "$ANDROID_SHA1"
+    download_android_config "$PROJECT_ID" "$LAST_ANDROID_APP_ID" "$OUTPUT_DIR"
+  fi
+
+  if [ "$DO_IOS" = "1" ]; then
+    LAST_IOS_APP_ID="$(ensure_ios_app "$PROJECT_ID" "$IOS_BUNDLE_ID" "$DISPLAY_NAME")"
+    export LAST_IOS_APP_ID
+    download_ios_config "$PROJECT_ID" "$LAST_IOS_APP_ID" "$OUTPUT_DIR"
+  fi
+
+  if [ "$DO_WEB" = "1" ]; then
+    LAST_WEB_APP_ID="$(ensure_web_app "$PROJECT_ID" "$WEB_APP_NAME")"
+    export LAST_WEB_APP_ID
+    download_web_config "$PROJECT_ID" "$LAST_WEB_APP_ID" "$OUTPUT_DIR"
+  fi
+
+  if [ "$DO_ENABLE_GOOGLE_AUTH" = "1" ]; then
+    # May need OAuth client id/secret; script will give helpful errors.
+    if [ -n "${GOOGLE_OAUTH_CLIENT_ID:-}" ] && [ -n "${GOOGLE_OAUTH_CLIENT_SECRET:-}" ]; then
+      "$SCRIPT_DIR/enable-google-auth.sh" "$PROJECT_ID" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" || warn "Google auth enable step failed (see above)."
+    else
+      warn "No GOOGLE_OAUTH_CLIENT_ID/SECRET set."
+      printf "  ${DIM}Google Sign-In may require a Web OAuth client. You can set them and re-run just this step.${RESET}\n"
+      if confirm "Attempt to enable Google provider anyway?" "n"; then
+        "$SCRIPT_DIR/enable-google-auth.sh" "$PROJECT_ID" || warn "Google auth enable step failed (see above)."
+      else
+        warn "Skipped enabling Google Sign-In provider."
+      fi
+    fi
+  fi
+
+  header "Summary"
+  printf "  Project:        %s\n" "$PROJECT_ID"
+  [ -n "$LAST_ANDROID_APP_ID" ] && printf "  Android app:    %s (%s)\n" "$ANDROID_PACKAGE" "$LAST_ANDROID_APP_ID"
+  [ -n "$LAST_IOS_APP_ID" ]     && printf "  iOS app:        %s (%s)\n" "$IOS_BUNDLE_ID" "$LAST_IOS_APP_ID"
+  [ -n "$LAST_WEB_APP_ID" ]     && printf "  Web app:        %s (%s)\n" "$WEB_APP_NAME" "$LAST_WEB_APP_ID"
+  printf "  Output dir:     %s\n" "$OUTPUT_DIR"
+  printf "\n${BOLD}${GREEN}Done.${RESET}\n"
+  printf "${DIM}Next: place config files in your app, add Firebase SDK, and configure OAuth consent if needed.${RESET}\n"
+  pause
+}
+
+run_enable_auth_only() {
+  banner
+  ensure_firebase_login
+  require_var "PROJECT_ID" "$PROJECT_ID"
+  local cid csec
+  cid="${GOOGLE_OAUTH_CLIENT_ID:-}"
+  csec="${GOOGLE_OAUTH_CLIENT_SECRET:-}"
+  if [ -z "$cid" ]; then cid="$(prompt "Google OAuth Web Client ID (optional)" "")"; fi
+  if [ -n "$cid" ] && [ -z "$csec" ]; then csec="$(prompt_secret "Google OAuth Web Client Secret")"; fi
+  GOOGLE_OAUTH_CLIENT_ID="$cid" GOOGLE_OAUTH_CLIENT_SECRET="$csec" "$SCRIPT_DIR/enable-google-auth.sh" "$PROJECT_ID" "$cid" "$csec"
+  pause
+}
+
+run_add_sha_only() {
+  banner
+  ensure_firebase_login
+  require_var "PROJECT_ID" "$PROJECT_ID"
+  require_var "ANDROID_PACKAGE" "$ANDROID_PACKAGE"
+  local sha
+  sha="$(prompt "SHA-1 fingerprint (AA:BB:...:FF)" "$ANDROID_SHA1")"
+  sha="$(normalize_sha1 "$sha")"
+  is_sha1 "$sha" || die "Invalid SHA-1 format."
+  ANDROID_SHA1="$sha"
+  local app_id
+  app_id="$(find_app_id "$PROJECT_ID" "ANDROID" "packageName" "$ANDROID_PACKAGE" || true)"
+  [ -n "$app_id" ] || die "Could not find Android app for $ANDROID_PACKAGE in $PROJECT_ID"
+  add_android_sha "$PROJECT_ID" "$app_id" "$ANDROID_SHA1"
+  save_env_file "$CONFIG_FILE"
+  pause
+}
+
+run_download_only() {
+  banner
+  ensure_firebase_login
+  require_var "PROJECT_ID" "$PROJECT_ID"
+  mkdir -p "$OUTPUT_DIR"
+  if [ "$DO_ANDROID" = "1" ] && [ -n "$ANDROID_PACKAGE" ]; then
+    local aid; aid="$(find_app_id "$PROJECT_ID" "ANDROID" "packageName" "$ANDROID_PACKAGE" || true)"
+    [ -n "$aid" ] && download_android_config "$PROJECT_ID" "$aid" "$OUTPUT_DIR" || warn "Android app not found; skipping."
+  fi
+  if [ "$DO_IOS" = "1" ] && [ -n "$IOS_BUNDLE_ID" ]; then
+    local iid; iid="$(find_app_id "$PROJECT_ID" "IOS" "bundleId" "$IOS_BUNDLE_ID" || true)"
+    [ -n "$iid" ] && download_ios_config "$PROJECT_ID" "$iid" "$OUTPUT_DIR" || warn "iOS app not found; skipping."
+  fi
+  if [ "$DO_WEB" = "1" ] && [ -n "$WEB_APP_NAME" ]; then
+    local wid
+    local json; json="$("$FIREBASE_BIN" apps:list WEB --project "$PROJECT_ID" --json 2>/dev/null || true)"
+    wid=""
+    if [ -n "$json" ] && have node; then
+      wid="$(node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const want=process.argv[1];const m=(d.result||[]).find(a=>(a.displayName||a.name||"")===want); if(m&&m.appId)process.stdout.write(m.appId);' "$WEB_APP_NAME" <<<"$json")"
+    elif [ -n "$json" ] && have python3; then
+      wid="$(python3 - "$WEB_APP_NAME" <<'PY' <<<"$json"
+import json,sys
+want=sys.argv[1]; d=json.load(sys.stdin)
+for a in d.get("result",[]):
+    if (a.get("displayName") or a.get("name")) == want:
+        print(a.get("appId",""), end=""); break
+PY
+)"
+    fi
+    [ -n "$wid" ] && download_web_config "$PROJECT_ID" "$wid" "$OUTPUT_DIR" || warn "Web app not found; skipping."
+  fi
+  ok "Download step complete."
+  pause
+}
+
+main_menu() {
+  while true; do
+    show_config
+    printf "\n${BOLD}Menu${RESET}\n"
+    printf "  ${CYAN}1)${RESET} Configure / edit settings\n"
+    printf "  ${CYAN}2)${RESET} Toggle targets (Android/iOS/Web/Auth)\n"
+    printf "  ${CYAN}3)${RESET} Check dependencies\n"
+    printf "  ${CYAN}4)${RESET} ${BOLD}Run full setup${RESET} ${DIM}(create project/apps, add SHA, download configs, enable Google auth)${RESET}\n"
+    printf "  ${CYAN}5)${RESET} Enable Google Sign-In only\n"
+    printf "  ${CYAN}6)${RESET} Add Android SHA-1 only\n"
+    printf "  ${CYAN}7)${RESET} Download config files only\n"
+    printf "  ${CYAN}8)${RESET} Save config\n"
+    printf "  ${CYAN}9)${RESET} Exit\n"
+    printf "\n%s Choose an option ${DIM}[1-9]${RESET}: " "$ARROW" >&2
+    local choice
+    IFS= read -r choice || true
+    case "$choice" in
+      1) edit_config ;;
+      2) toggle_targets ;;
+      3) check_deps ;;
+      4) run_setup ;;
+      5) run_enable_auth_only ;;
+      6) run_add_sha_only ;;
+      7) run_download_only ;;
+      8) save_env_file "$CONFIG_FILE"; pause ;;
+      9) printf "\n${DIM}Bye.${RESET}\n"; exit 0 ;;
+      *) warn "Invalid option: $choice"; sleep 1 ;;
+    esac
+  done
+}
+
+# Entry
+load_env_file "$CONFIG_FILE"
+# Allow env overrides from shell
+PROJECT_ID="${PROJECT_ID:-}"
+DISPLAY_NAME="${DISPLAY_NAME:-${PROJECT_ID:-}}"
+main_menu

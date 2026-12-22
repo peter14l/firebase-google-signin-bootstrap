@@ -1,0 +1,106 @@
+name: Firebase Google Sign-In Bootstrap
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_id:
+        description: "Firebase project ID (must be globally unique for new projects)"
+        required: true
+        type: string
+      display_name:
+        description: "Display name"
+        required: true
+        type: string
+      android_package:
+        description: "Android package name (e.g. com.example.app). Leave empty to skip."
+        required: false
+        type: string
+      android_sha1:
+        description: "Android SHA-1 fingerprint (AA:BB:...:FF). Optional."
+        required: false
+        type: string
+      ios_bundle_id:
+        description: "iOS bundle ID. Leave empty to skip."
+        required: false
+        type: string
+      web_app_name:
+        description: "Web app name. Leave empty to skip."
+        required: false
+        type: string
+      enable_google_auth:
+        description: "Attempt to enable Google Sign-In provider (needs OAuth client secrets)"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node (for firebase-tools)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+
+      - name: Authenticate with Google (service account)
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS_JSON: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS_JSON }}
+        run: |
+          if [ -z "$GOOGLE_APPLICATION_CREDENTIALS_JSON" ]; then
+            echo "Missing secret GOOGLE_APPLICATION_CREDENTIALS_JSON" >&2
+            exit 1
+          fi
+          echo "$GOOGLE_APPLICATION_CREDENTIALS_JSON" > "$RUNNER_TEMP/gcp-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gcp-sa.json" >> "$GITHUB_ENV"
+          # Firebase CLI supports GOOGLE_APPLICATION_CREDENTIALS for auth in CI.
+          echo "GOOGLE_APPLICATION_CREDENTIALS_JSON<<EOF" >> "$GITHUB_ENV"
+          echo "$GOOGLE_APPLICATION_CREDENTIALS_JSON" >> "$GITHUB_ENV"
+          echo "EOF" >> "$GITHUB_ENV"
+
+      - name: Run bootstrap
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          args=(
+            --project "${{ inputs.project_id }}"
+            --name "${{ inputs.display_name }}"
+            --output-dir "./output"
+            --non-interactive
+          )
+          if [ -n "${{ inputs.android_package }}" ]; then
+            args+=(--android-package "${{ inputs.android_package }}")
+          fi
+          if [ -n "${{ inputs.android_sha1 }}" ]; then
+            args+=(--android-sha1 "${{ inputs.android_sha1 }}")
+          fi
+          if [ -n "${{ inputs.ios_bundle_id }}" ]; then
+            args+=(--ios-bundle-id "${{ inputs.ios_bundle_id }}")
+          fi
+          if [ -n "${{ inputs.web_app_name }}" ]; then
+            args+=(--web-name "${{ inputs.web_app_name }}")
+          fi
+          if [ "${{ inputs.enable_google_auth }}" != "true" ]; then
+            args+=(--skip-google-auth)
+          else
+            args+=(--enable-google-auth)
+          fi
+          chmod +x ./scripts/setup.sh
+          ./scripts/setup.sh "${args[@]}"
+
+      - name: Upload generated config (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: firebase-config-${{ inputs.project_id }}
+          path: output/
+          if-no-files-found: warn
+          retention-days: 7
