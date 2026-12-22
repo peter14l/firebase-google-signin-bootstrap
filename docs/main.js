@@ -20,6 +20,33 @@
   onScroll();
   window.addEventListener("scroll", onScroll, { passive: true });
 
+  // --- Theme toggle ---
+  var themeToggle = document.getElementById("theme-toggle");
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  function currentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  }
+  function applyTheme(theme, persist) {
+    if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    else document.documentElement.removeAttribute("data-theme");
+    if (themeToggle) {
+      var dark = theme === "dark";
+      themeToggle.setAttribute("aria-pressed", dark ? "true" : "false");
+      themeToggle.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+      themeToggle.setAttribute("title", dark ? "Switch to light theme" : "Switch to dark theme");
+    }
+    if (themeMeta) themeMeta.setAttribute("content", theme === "dark" ? "#0f1a16" : "#1a3f33");
+    if (persist) {
+      try { localStorage.setItem("fgs-theme", theme); } catch (e) {}
+    }
+  }
+  applyTheme(currentTheme(), false);
+  if (themeToggle) {
+    themeToggle.addEventListener("click", function () {
+      applyTheme(currentTheme() === "dark" ? "light" : "dark", true);
+    });
+  }
+
   // --- Mobile nav ---
   var navToggle = document.getElementById("nav-toggle");
   var nav = document.getElementById("site-nav");

@@ -8,6 +8,9 @@
   --ink-muted: #62746b;
   --paper: #f5f2ea;
   --paper-deep: #ede8dc;
+  --paper-rgb: 245, 242, 234;
+  --surface: rgba(255,255,255,0.45);
+  --surface-solid: #fbf9f4;
   --green: #1f5a43;
   --green-dark: #143c2e;
   --green-bright: #37a06f;
@@ -19,6 +22,24 @@
   --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+:root[data-theme="dark"] {
+  --ink: #e7efe9;
+  --ink-soft: #c1d2c8;
+  --ink-muted: #8ea49a;
+  --paper: #0f1a16;
+  --paper-deep: #13221d;
+  --paper-rgb: 15, 26, 22;
+  --surface: rgba(255,255,255,0.04);
+  --surface-solid: #162622;
+  --green: #7fd6a4;
+  --green-dark: #173a2d;
+  --green-bright: #7fd6a4;
+  --gold: #d7bf84;
+  --line: rgba(231, 239, 233, 0.1);
+  --line-strong: rgba(231, 239, 233, 0.2);
+  --shadow: 0 24px 70px -30px rgba(0, 0, 0, 0.55);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -226,7 +247,7 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
 /* ---------- Feature grid ---------- */
 .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .feature-card {
-  background: rgba(255,255,255,0.56);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 30px;
@@ -355,6 +376,35 @@ code { font-family: var(--font-mono); font-size: 0.9em; }
   .site-nav { gap: 18px; }
   .nav-link:not(.nav-link--github) { display: none; }
 }
+
+/* ---------- Theme toggle ---------- */
+.theme-toggle {
+  width: 40px; height: 40px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+}
+.theme-toggle:hover { transform: translateY(-1px); border-color: var(--green); }
+.theme-toggle .icon-sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+:root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+:root[data-theme="dark"] .bg-glow--a { background: #2f7a5a; opacity: 0.18; }
+:root[data-theme="dark"] .bg-glow--b { background: #8a7a43; opacity: 0.1; }
+:root[data-theme="dark"] .btn-primary { color: #0f1a16; background: #8ad8ad; box-shadow: 0 12px 30px -12px rgba(0,0,0,0.5); }
+:root[data-theme="dark"] .btn-primary:hover { background: #a2e4bf; }
+:root[data-theme="dark"] .trust-logos span { color: var(--ink-soft); opacity: 0.9; }
+:root[data-theme="dark"] .feature-card::after { background: radial-gradient(circle at 90% 10%, rgba(127,214,164,0.12), transparent 40%); }
+:root[data-theme="dark"] .terminal-window,
+:root[data-theme="dark"] .workflow-panel,
+:root[data-theme="dark"] .code-card { box-shadow: 0 24px 70px -30px rgba(0,0,0,0.7); }
+:root[data-theme="dark"] .cta-inner { background: #173a2d; color: #edf4ef; }
+:root[data-theme="dark"] .cta .btn-primary { background: #eaf3ee; color: #143c2e; }
+
 @media (max-width: 700px) {
   .wrap { padding: 0 20px; }
   .site-header { padding: 0 20px; height: 66px; }
